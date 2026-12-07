@@ -1,11 +1,15 @@
-﻿# Gestion taxi-brousse
+﻿# Gestion Taxi-Brousse
 
-Projet de gestion pour une cooperative de taxi-brousse a Madagascar (cours PHP / FlightPHP / SQLite).
+Projet de cours (binome) : application web de gestion pour une cooperative de taxi-brousse a Madagascar.
+
+## Binome
+- Andhy-Stephano (ETU004276)
+- RABEMANJATO Midera Nieferana (ETU004281)
 
 ## Contexte
-- **Membres** : Andhy-Stephano (ETU004276), RABEMANJATO Midera Nieferana (ETU004281)
-- **Projet** : Gestion taxi-brousse
-- **Stack** : PHP, Composer, FlightPHP (`flightphp/core`), SQLite (PDO), HTML/CSS simple
+- Contexte choisi : cooperative de taxi-brousse
+- Stack : PHP, Composer, FlightPHP (`flightphp/core`), SQLite (PDO), HTML/CSS simple
+- Noms en anglais dans le code et la base de donnees, libelles en francais dans l'interface
 
 ## Correspondance des entites
 - `User` = employe de la cooperative (visiteur, utilisateur/guichetier, gestionnaire/chef d'agence, administrateur)
@@ -14,8 +18,6 @@ Projet de gestion pour une cooperative de taxi-brousse a Madagascar (cours PHP /
 - `Product` = voyage (ligne, date/heure de depart, prix en ariary, nombre de places)
 - `Order` (`orders`) = reservation
 - `OrderLine` (`order_line`) = places reservees sur un voyage
-
-Noms en anglais dans le code/base, libelles en francais dans l'interface.
 
 ## Prerequis
 - PHP 8.x
@@ -28,7 +30,7 @@ php -v
 composer -V
 php -m | Select-String pdo_sqlite
 ```
-Si `pdo_sqlite` manque : ouvrir `php.ini` (commande `php --ini` pour voir le chemin), puis enlever le `;` devant `extension=pdo_sqlite` (et `extension=sqlite3` si present), sauvegarder et relancer le terminal.
+Si `pdo_sqlite` manque : lancer `php --ini` pour trouver le `php.ini`, enlever le `;` devant `extension=pdo_sqlite` (et `extension=sqlite3` si besoin), sauvegarder puis relancer le terminal.
 
 ## Installation
 ```powershell
@@ -36,13 +38,14 @@ composer install
 ```
 
 ## Base de donnees (SQLite)
-Le schema est dans `database/schema.sql`.
+Le schema est dans `database/schema.sql` et les donnees de test dans `database/seed.sql`.
 
 Creation de la base (PowerShell) :
 ```powershell
 Get-Content database/schema.sql | sqlite3 database/taxi_brousse.sqlite
+Get-Content database/seed.sql | sqlite3 database/taxi_brousse.sqlite
 ```
-Alternative si `sqlite3` n'est pas installe : creer la base via un script PHP/PDO (a ajouter).
+Alternative si `sqlite3` n'est pas installe : executer les scripts avec PHP/PDO.
 
 ## Lancement
 ```powershell
@@ -58,20 +61,29 @@ Puis ouvrir : http://localhost:8000
 - `/inscription` : creation de compte
 - `/connexion` : connexion
 
-## Regles de travail (binome)
-- Une branche par fonctionnalite (`feat/...`, `fix/...`, `docs/...`)
-- Messages de commit simples avec prefixe (`feat: ...`, `fix: ...`, `docs: ...`, `chore: ...`)
-- `git pull` avant de commencer une seance
-- Pull Request relue par l'autre membre avant merge
+## Regles de travail
+- Une branche par tache (ex: `feat/...`, `fix/...`, `docs/...`), pas de travail direct sur `main`.
+- Messages de commit courts et clairs (ex: `feat: ajout liste passagers`).
+- Faire `git pull` avant de commencer une seance.
+- Pull Request relue par l'autre membre avant merge.
 
-Ces regles evitent les conflits, gardent un historique clair, et permettent de verifier le travail a deux.
+## Organisation et consignes
+- Les deux membres participent a la recherche, a la conception et a la demonstration.
+- Chaque piste de recherche est repondue en 3 a 5 lignes avec au moins une source fiable.
+- Les choix techniques sont justifies.
+- Les valeurs chiffrees sont appuyees par une source citee.
+- Les points non resolus sont signales clairement.
 
 ## Comptes de demonstration
-A ajouter avec le fichier `seed.sql` (partie Midera).
+A confirmer apres integration du seed (voir `database/seed.sql`).
 
-## Points a completer
-- `seed.sql` + schema dessine
-- Formulaires creation/modification/suppression passager (Midera)
-- Deconnexion et controle des roles sur les routes (Midera)
-- Maquettes et retours visuels (etape 8)
-- Tests de demonstration complets (etape 9)
+## Etat du projet
+- [x] Etape 1 : Organisation du binome
+- [x] Etape 2 : Environnement installe
+- [x] Etape 3 : Premier "Hello" avec Flight
+- [ ] Etape 4 : Cahier des charges lu et note de recherche
+- [ ] Etape 5 : Modele de donnees et base SQLite
+- [ ] Etape 6 : Premiere entite (passagers)
+- [ ] Etape 7 : Authentification et roles
+- [ ] Etape 8 : Maquettes et retours visuels
+- [ ] Etape 9 : Jalon de fin de seance
