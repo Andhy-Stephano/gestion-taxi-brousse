@@ -1,71 +1,88 @@
-# Gestion Taxi-Brousse
+﻿# Gestion Taxi-Brousse
 
-Projet de cours (binôme) : application web de gestion pour une coopérative de taxi-brousse à Madagascar.
+Projet de cours (binome) : application web de gestion pour une cooperative de taxi-brousse a Madagascar.
 
-## Référence
-
-- Cahier des charges : `Cahier_des_charges_application.pdf` (à lire avant de coder).
-
-## Binôme
-
+## Binome
 - Andhy-Stephano (ETU004276)
 - RABEMANJATO Midera Nieferana (ETU004281)
 
 ## Contexte
+- Contexte choisi : cooperative de taxi-brousse
+- Stack : PHP, Composer, FlightPHP (`flightphp/core`), SQLite (PDO), HTML/CSS simple
+- Noms en anglais dans le code et la base de donnees, libelles en francais dans l'interface
 
-- Contexte choisi : coopérative de taxi-brousse.
-- Stack : PHP, Composer, FlightPHP (`flightphp/core`), SQLite (PDO), HTML/CSS simple.
-- Noms en anglais dans le code et la base de données, libellés en français dans l'interface.
+## Correspondance des entites
+- `User` = employe de la cooperative (visiteur, utilisateur/guichetier, gestionnaire/chef d'agence, administrateur)
+- `Customer` = passager
+- `Category` = ligne (ex: Tana -> Antsirabe)
+- `Product` = voyage (ligne, date/heure de depart, prix en ariary, nombre de places)
+- `Order` (`orders`) = reservation
+- `OrderLine` (`order_line`) = places reservees sur un voyage
+
+## Prerequis
+- PHP 8.x
+- Composer
+- Extension PHP `pdo_sqlite`
+
+Verification (Windows / PowerShell) :
+```powershell
+php -v
+composer -V
+php -m | Select-String pdo_sqlite
+```
+
+## Installation
+```powershell
+composer install
+```
+
+## Base de donnees (SQLite)
+Le schema est dans `database/schema.sql` et les donnees de test dans `database/seed.sql`.
+
+Creation de la base (PowerShell) :
+```powershell
+Get-Content database/schema.sql | sqlite3 database/taxi_brousse.sqlite
+Get-Content database/seed.sql | sqlite3 database/taxi_brousse.sqlite
+```
+Alternative si `sqlite3` n'est pas installe : executer les scripts avec PHP/PDO.
+
+## Lancement
+```powershell
+php -S localhost:8000
+```
+Puis ouvrir : http://localhost:8000
+
+## Routes disponibles (etat actuel)
+- `/` : accueil
+- `/voyages` : page test
+- `/passagers` : liste des passagers (pagination)
+- `/passagers/{id}` : fiche passager + reservations
+- `/inscription` : creation de compte
+- `/connexion` : connexion
+
+## Regles de travail
+- Une branche par tache (ex: `feat/...`, `fix/...`, `docs/...`), pas de travail direct sur `main`.
+- Messages de commit courts et clairs (ex: `feat: ajout liste passagers`).
+- Faire `git pull` avant de commencer une seance.
+- Pull Request relue par l'autre membre avant merge.
 
 ## Organisation et consignes
+- Les deux membres participent a la recherche, a la conception et a la demonstration.
+- Chaque piste de recherche est repondue en 3 a 5 lignes avec au moins une source fiable.
+- Les choix techniques sont justifies.
+- Les valeurs chiffrees sont appuyees par une source citee.
+- Les points non resolus sont signales clairement.
 
-- Le travail se fait en binôme : les deux membres participent à la recherche, à la conception et à la démonstration, et chacun sait présenter l'ensemble.
-- Répondre à chaque piste en 3 à 5 lignes, avec au moins une source fiable.
-- Justifier chaque choix technique (outil, méthode, bibliothèque).
-- Appuyer toute valeur chiffrée (taille, contraste, durée) sur une source citée.
-- Signaler clairement les points laissés ouverts ou non résolus.
+## Comptes de demonstration
+A confirmer apres integration du seed (voir `database/seed.sql`).
 
-## Règles de travail
-
-### 1. Une branche par tâche
-
-- Pour chaque tâche, on crée une nouvelle branche (exemple : `etape-3-hello-flight`, `ajout-formulaire-passager`).
-- On ne travaille pas directement sur `main`.
-- Pourquoi : cela évite de casser le code qui fonctionne déjà sur `main`. Chacun peut travailler de son côté sans gêner l'autre.
-
-### 2. Messages de commit simples
-
-- On écrit un message court et clair qui décrit ce qu'on a fait (exemple : `ajout du hello flight`, `ajout du schema sqlite`, `correction du formulaire passager`).
-- On évite les messages vagues comme `test`, `modif` ou `aaaa`.
-- Pourquoi : quand on regarde l'historique Git, on comprend vite ce qui a été fait et à quel moment.
-
-### 3. Faire `git pull` avant de commencer
-
-- Avant chaque séance de travail, on récupère la dernière version du projet avec `git pull origin main`.
-- Pourquoi : cela permet de travailler sur la version la plus récente du code et d'éviter les conflits avec le travail de l'autre.
-
-### 4. Pull Request relue avant merge
-
-- Quand une tâche est terminée, on pousse la branche sur GitHub et on ouvre une Pull Request.
-- L'autre membre relit le code, teste si possible, puis fait le merge sur `main`.
-- Pourquoi : cela permet de vérifier le travail à deux, de repérer les erreurs et de partager la compréhension du projet.
-
-## Installation (à compléter)
-
-1. Installer PHP, Composer et l'extension `pdo_sqlite`.
-2. Cloner le dépôt.
-3. Installer les dépendances : `composer install`.
-4. Créer la base SQLite à partir du script SQL (quand il sera ajouté).
-5. Lancer le serveur PHP (commande à préciser).
-
-## État du projet
-
-- [ ] Étape 1 : Organisation du binôme
-- [ ] Étape 2 : Environnement installé
-- [ ] Étape 3 : Premier « Hello » avec Flight
-- [ ] Étape 4 : Cahier des charges lu
-- [ ] Étape 5 : Modèle de données et base SQLite
-- [ ] Étape 6 : Première entité (clients)
-- [ ] Étape 7 : Authentification et rôles
-- [ ] Étape 8 : Maquettes et retours visuels
-- [ ] Étape 9 : Jalon de fin de séance
+## Etat du projet
+- [x] Etape 1 : Organisation du binome
+- [x] Etape 2 : Environnement installe
+- [x] Etape 3 : Premier "Hello" avec Flight
+- [ ] Etape 4 : Cahier des charges lu et note de recherche
+- [ ] Etape 5 : Modele de donnees et base SQLite
+- [ ] Etape 6 : Premiere entite (passagers)
+- [ ] Etape 7 : Authentification et roles
+- [ ] Etape 8 : Maquettes et retours visuels
+- [ ] Etape 9 : Jalon de fin de seance
