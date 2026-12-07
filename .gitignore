@@ -1,3 +1,5 @@
 vendor/
 *.sqlite
 .env
+*.pdf
+database/*.sqlite
