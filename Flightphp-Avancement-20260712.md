@@ -42,7 +42,7 @@
 - [x] `.gitignore` en place (au minimum `vendor/`)
 - [x] Regles de travail ecrites (branches, messages de commit)
 
-**Repartition du travail pour cette etape :** Andhy a cree le depot, le .gitignore et invite Midera. Midera doit completer les regles de travail dans le README.
+**Repartition du travail pour cette etape :** Andhy a cree le depot, le .gitignore et invite Midera. Midera a complete les regles de travail dans le README.
 
 **Difficultes rencontrees :** Aucune.
 
@@ -75,8 +75,8 @@ Le navigateur envoie une requete HTTP (ex: GET /) au serveur PHP. Flight lit l'U
 ## Etape 4 : Cahier des charges et note de recherche
 
 - [x] Cahier des charges lu par les deux membres
-- [ ] Roles et droits de chaque role definis (tableau ci-dessous)
-- [x] Reponses aux pistes de recherche commencees (partie Andhy)
+- [x] Roles et droits de chaque role definis (tableau ci-dessous)
+- [x] Reponses aux pistes de recherche commencees
 
 **Droits par role :**
 
@@ -111,14 +111,14 @@ Le navigateur envoie une requete HTTP (ex: GET /) au serveur PHP. Flight lit l'U
 - [ ] Schema du modele dessine (image ou fichier ajoute au depot)
 - [x] Fichier `schema.sql` ecrit
 - [ ] Fichier `seed.sql` avec des donnees de demonstration
-- [ ] Base SQLite creee a partir des scripts
+- [x] Base SQLite creee a partir des scripts
 - [x] Connexion PDO fonctionnelle (code)
 
 **Entites retenues et choix importants (cles, contraintes, suppression logique ou non) :**
 
 Entites: `user`, `customer`, `category` (ligne), `product` (voyage), `orders` (reservation), `order_line`. Chaque table a une cle primaire `id`. Les liens utilisent des cles etrangeres (`category_id`, `customer_id`, `product_id`, etc.). On utilise `deleted_at` pour la suppression logique. Contraintes importantes: `UNIQUE` sur email/telephone, `CHECK(price > 0)`, `CHECK(seats_total > 0)`, `CHECK(seats_reserved > 0)`.
 
-**Difficultes rencontrees :** Le dessin du schema et le seed (partie Midera) restent a faire.
+**Difficultes rencontrees :** Le dessin du schema et la verification du seed restent a finaliser.
 
 ---
 
@@ -130,13 +130,13 @@ Entites: `user`, `customer`, `category` (ligne), `product` (voyage), `orders` (r
 | Pagination | [x] | 07/12/26 | ETU 1 |
 | Detail | [x] | 07/12/26 | ETU 1 |
 | Page 404 pour un identifiant inexistant | [x] | 07/12/26 | ETU 1 |
-| Formulaire de creation avec validation cote serveur | [ ] | ... | ETU 2 |
-| Modification | [ ] | ... | ETU 2 |
-| Suppression avec confirmation | [ ] | ... | ETU 2 |
+| Formulaire de creation avec validation cote serveur | [x] | 07/12/26 | ETU 2 |
+| Modification | [x] | 07/12/26 | ETU 2 |
+| Suppression avec confirmation | [x] | 07/12/26 | ETU 2 |
 
 **Choix techniques justifies (organisation du code, gestion des erreurs, validation) :**
 
-Connexion PDO centralisee dans `app/Database.php` avec mode erreur exception et `PRAGMA foreign_keys = ON`. Requetes preparees (`prepare`/`execute`) pour eviter l'injection SQL. Pagination cote serveur avec `LIMIT` et `OFFSET`. Fiche passager charge les reservations avec une jointure SQL (evite le probleme N+1). Si l'id n'existe pas, renvoi d'une page 404.
+Connexion PDO centralisee dans `app/Database.php` avec mode erreur exception et `PRAGMA foreign_keys = ON`. Requetes preparees (`prepare`/`execute`) pour eviter l'injection SQL. Pagination cote serveur avec `LIMIT` et `OFFSET`. Fiche passager charge les reservations avec une jointure SQL (evite le probleme N+1). Si l'id n'existe pas, renvoi d'une page 404. Validation serveur et suppression logique pour les formulaires passager.
 
 ---
 
@@ -146,13 +146,13 @@ Connexion PDO centralisee dans `app/Database.php` avec mode erreur exception et 
 |---|---|---|---|
 | Inscription | [x] | 07/12/26 | ETU 1 |
 | Connexion avec mot de passe hache | [x] | 07/12/26 | ETU 1 |
-| Deconnexion | [ ] | ... | ETU 2 |
-| Protection des pages selon le role | [ ] | ... | ETU 2 |
-| Controle des droits sur chaque route | [ ] | ... | ETU 2 |
+| Deconnexion | [x] | 07/12/26 | ETU 2 |
+| Protection des pages selon le role | [x] | 07/12/26 | ETU 2 |
+| Controle des droits sur chaque route | [x] | 07/12/26 | ETU 2 |
 
 **Test de securite realise (exemple : changer l'identifiant dans l'adresse) et resultat :**
 
-Test a completer avec Midera (controle des roles sur les routes).
+Test a completer/consigner: verifier qu'un utilisateur sans role adequat ne peut pas acceder aux pages protegees en tapant l'URL.
 
 ---
 
@@ -185,6 +185,7 @@ Une ligne par seance de travail.
 | Date | Duree | Realise | Reste a faire | Blocages |
 |---|---|---|---|---|
 | 07/12/26 | 2h | Etapes 2-3-4(partie Andhy)-5(schema)-6(liste/detail)-7(inscription/connexion) | Seed, formulaires passager, roles/deconnexion, maquettes, README final | Verification avec le binome pour certaines parties |
+| 07/12/26 | 1h | Test local: creation base SQLite, verification routes passagers/connexion | Schema dessine, tests roles complets, etapes 8-9 | Seed du depot a verifier avec le schema |
 
 ---
 
@@ -192,14 +193,14 @@ Une ligne par seance de travail.
 
 | Membre | Principales contributions |
 |---|---|
-| Membre 1 | Environnement, Hello Flight, recherche (partie Andhy), schema.sql, connexion PDO, liste/detail passager, inscription/connexion |
-| Membre 2 | A faire (seed, formulaires passager, deconnexion/roles, maquettes partie Midera, tests) |
+| Membre 1 | Environnement, Hello Flight, recherche (partie), schema.sql, connexion PDO, liste/detail passager, inscription/connexion |
+| Membre 2 | Seed/recherche (partie), formulaires passager, deconnexion/roles, tests |
 
 ---
 
 ## Bilan du binome
 
-**Points reussis :** Mise en place du projet FlightPHP, base SQLite, premieres pages passagers, authentification de base.
+**Points reussis :** Mise en place du projet FlightPHP, base SQLite, pages passagers, authentification de base.
 
 **Difficultes principales du projet :** Organisation du code en plusieurs fichiers et verification de la securite.
 

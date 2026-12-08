@@ -30,7 +30,6 @@ php -v
 composer -V
 php -m | Select-String pdo_sqlite
 ```
-Si `pdo_sqlite` manque : lancer `php --ini` pour trouver le `php.ini`, enlever le `;` devant `extension=pdo_sqlite` (et `extension=sqlite3` si besoin), sauvegarder puis relancer le terminal.
 
 ## Installation
 ```powershell
@@ -51,7 +50,7 @@ Alternative si `sqlite3` n'est pas installe : executer les scripts avec PHP/PDO.
 ```powershell
 php -S localhost:8000
 ```
- http://localhost:8000
+Puis ouvrir : http://localhost:8000
 
 ## Routes disponibles (etat actuel)
 - `/` : accueil
