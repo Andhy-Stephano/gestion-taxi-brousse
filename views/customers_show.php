@@ -16,6 +16,8 @@
         <a href="/passagers/<?= urlencode((string)$customer['id']) ?>/supprimer">Supprimer</a>
     </p>
 
+    <?php require __DIR__ . '/_flash.php'; ?>
+
     <ul>
         <li><strong>ID :</strong> <?= htmlspecialchars((string)$customer['id']) ?></li>
         <li><strong>Nom :</strong> <?= htmlspecialchars($customer['first_name'] . ' ' . $customer['last_name']) ?></li>
