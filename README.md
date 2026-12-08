@@ -51,7 +51,7 @@ Alternative si `sqlite3` n'est pas installe : executer les scripts avec PHP/PDO.
 ```powershell
 php -S localhost:8000
 ```
-Puis ouvrir : http://localhost:8000
+ http://localhost:8000
 
 ## Routes disponibles (etat actuel)
 - `/` : accueil
