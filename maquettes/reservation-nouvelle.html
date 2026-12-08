@@ -1,0 +1,11 @@
+﻿<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maquette - Nouvelle reservation</title><link rel="stylesheet" href="style.css"></head><body>
+<header class="topbar"><div class="brand">Taxi-brousse</div></header>
+<nav class="menu"><a href="connexion.html">Connexion</a><a href="passagers-liste.html">Passagers</a><a href="voyages-liste.html">Voyages</a><a href="reservation-nouvelle.html" class="actif">Nouvelle reservation</a></nav>
+<main class="container"><h1>Nouvelle reservation</h1>
+<div class="card"><label for="passager">Passager</label><select id="passager"><option>Ravo Rakoto</option><option>Fara Rasoa</option></select>
+<label for="voyage">Voyage</label><select id="voyage"><option>Tana - Antsirabe (07:00)</option><option>Tana - Toamasina (08:00)</option></select>
+<label for="places">Nombre de places</label><input id="places" type="number" min="1" value="1">
+<button class="btn" type="button">Confirmer la reservation</button> <a class="btn btn-secondary" href="voyages-liste.html">Annuler</a>
+<p class="muted">Etats a prevoir : succes, erreur de validation, chargement, plus de place.</p>
+</div></main></body></html>
