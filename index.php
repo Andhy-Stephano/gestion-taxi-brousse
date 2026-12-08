@@ -5,6 +5,7 @@ require __DIR__ . '/vendor/autoload.php';
 require __DIR__ . '/app/Database.php';
 require __DIR__ . '/app/CustomerHelpers.php';
 require __DIR__ . '/app/AuthHelpers.php';
+require __DIR__ . '/app/Flash.php';
 
 session_start();
 
@@ -15,36 +16,42 @@ Flight::route('GET /', function () {
 
 // Page voyages (simple)
 Flight::route('GET /voyages', function () {
-    Flight::render('voyages.php', ['title' => 'Voyages']);
+    $pdo = Database::getConnection();
+    $stmt = $pdo->query("SELECT p.id, c.name AS line_name, p.departure_time, p.price_ariary, p.seats_total
+                         FROM product p
+                         JOIN category c ON c.id = p.category_id
+                         WHERE p.deleted_at IS NULL
+                         ORDER BY p.departure_time ASC");
+    $products = $stmt->fetchAll();
+
+    Flight::render('voyages.php', [
+        'title' => 'Voyages',
+        'products' => $products
+    ]);
 });
 
 // Liste des passagers avec pagination (GET /passagers?page=1)
 Flight::route('GET /passagers', function () {
-    // Seuls les employés connectés peuvent voir les passagers.
     require_role(['user', 'manager', 'admin']);
     $pdo = Database::getConnection();
 
-    // Numero de page (vient de l'URL). (int) convertit en entier.
     $page = isset($_GET['page']) ? (int) $_GET['page'] : 1;
     if ($page < 1) {
         $page = 1;
     }
 
-    $perPage = 5; // nombre de passagers par page
-    $offset = ($page - 1) * $perPage; // decalage pour SQL
+    $perPage = 5;
+    $offset = ($page - 1) * $perPage;
 
-    // Compte total pour calculer le nombre de pages.
     $countStmt = $pdo->query("SELECT COUNT(*) AS total FROM customer WHERE deleted_at IS NULL");
     $total = (int) $countStmt->fetch()['total'];
     $totalPages = max(1, (int) ceil($total / $perPage));
 
-    // Requete preparee pour recuperer les passagers.
     $stmt = $pdo->prepare("SELECT id, first_name, last_name, phone, email
                            FROM customer
                            WHERE deleted_at IS NULL
                            ORDER BY id DESC
                            LIMIT :limit OFFSET :offset");
-    // bindValue() attache les valeurs aux parametres.
     $stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
     $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
     $stmt->execute();
@@ -60,25 +67,21 @@ Flight::route('GET /passagers', function () {
 
 // Detail d'un passager (GET /passagers/@id)
 Flight::route('GET /passagers/@id:[0-9]+', function ($id) {
-    // Seuls les employés connectés peuvent voir la fiche passager.
     require_role(['user', 'manager', 'admin']);
     $pdo = Database::getConnection();
 
-    // Requete preparee pour eviter l'injection SQL.
     $stmt = $pdo->prepare("SELECT id, first_name, last_name, phone, email, created_at
                            FROM customer
                            WHERE id = :id AND deleted_at IS NULL");
     $stmt->execute([':id' => $id]);
     $customer = $stmt->fetch();
 
-    // Si aucun passager, on renvoie 404.
     if (!$customer) {
         Flight::response()->status(404);
         Flight::render('404.php', ['title' => 'Passager introuvable']);
         return;
     }
 
-    // Jointure pour recuperer les reservations du passager (evite N+1).
     $sql = "SELECT o.id AS order_id, o.order_date, o.status,
                    p.departure_time, p.price_ariary,
                    c.name AS line_name,
@@ -109,13 +112,11 @@ Flight::route('GET /inscription', function () {
 Flight::route('POST /inscription', function () {
     $pdo = Database::getConnection();
 
-    // Recuperation des donnees du formulaire.
     $name = trim($_POST['name'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
     $errors = [];
 
-    // Validation cote serveur.
     if ($name === '') {
         $errors[] = "Le nom est obligatoire.";
     }
@@ -126,7 +127,6 @@ Flight::route('POST /inscription', function () {
         $errors[] = "Le mot de passe doit contenir au moins 6 caracteres.";
     }
 
-    // Verifier si email deja utilise.
     if (empty($errors)) {
         $check = $pdo->prepare("SELECT id FROM user WHERE email = :email");
         $check->execute([':email' => $email]);
@@ -144,7 +144,6 @@ Flight::route('POST /inscription', function () {
         return;
     }
 
-    // Hash du mot de passe (jamais en clair).
     $hash = password_hash($password, PASSWORD_DEFAULT);
 
     $stmt = $pdo->prepare("INSERT INTO user (name, email, password_hash, role)
@@ -155,7 +154,7 @@ Flight::route('POST /inscription', function () {
         ':password_hash' => $hash
     ]);
 
-    // Redirection vers la connexion apres inscription.
+    set_flash('success', 'Compte cree avec succes. Vous pouvez vous connecter.');
     Flight::redirect('/connexion');
 });
 
@@ -174,7 +173,6 @@ Flight::route('POST /connexion', function () {
     $stmt->execute([':email' => $email]);
     $user = $stmt->fetch();
 
-    // Message volontairement generique (securite).
     if (!$user || !password_verify($password, $user['password_hash'])) {
         Flight::render('login.php', [
             'title' => 'Connexion',
@@ -183,10 +181,8 @@ Flight::route('POST /connexion', function () {
         return;
     }
 
-    // Regenere l'id de session pour limiter le vol de session.
     session_regenerate_id(true);
 
-    // On stocke les infos utiles en session (pas le mot de passe).
     $_SESSION['user'] = [
         'id' => $user['id'],
         'name' => $user['name'],
@@ -194,14 +190,14 @@ Flight::route('POST /connexion', function () {
         'role' => $user['role']
     ];
 
+    set_flash('success', 'Connexion reussie.');
     Flight::redirect('/passagers');
 });
 
 // =============================
-// Midera - Etape 6 : CRUD passagers (formulaire, validation, suppression logique)
+// CRUD passagers
 // =============================
 
-// Affiche le formulaire de création d'un passager (GET).
 Flight::route('GET /passagers/nouveau', function () {
     require_role(['user', 'manager', 'admin']);
     $formToken = create_form_token();
@@ -215,12 +211,10 @@ Flight::route('GET /passagers/nouveau', function () {
     ]);
 });
 
-// Traite la création d'un passager (POST).
 Flight::route('POST /passagers', function () {
     require_role(['user', 'manager', 'admin']);
     $pdo = Database::getConnection();
 
-    // Récupération des données du formulaire.
     $customer = [
         'first_name' => trim($_POST['first_name'] ?? ''),
         'last_name' => trim($_POST['last_name'] ?? ''),
@@ -231,15 +225,12 @@ Flight::route('POST /passagers', function () {
     $token = $_POST['form_token'] ?? '';
     $errors = [];
 
-    // Vérifie le token pour limiter le double envoi.
     if (!check_form_token($token)) {
-        $errors[] = "Le formulaire a déjà été envoyé ou la session a expiré. Merci de réessayer.";
+        $errors[] = "Le formulaire a deja ete envoye ou la session a expire. Merci de reessayer.";
     }
 
-    // Validation côté serveur.
     $errors = array_merge($errors, validate_customer_input($customer));
 
-    // Si erreurs, on réaffiche le formulaire avec les valeurs saisies.
     if (!empty($errors)) {
         Flight::render('customers_form.php', [
             'title' => 'Nouveau passager',
@@ -252,7 +243,6 @@ Flight::route('POST /passagers', function () {
     }
 
     try {
-        // Requête préparée : les :paramètres sont remplacés de façon sécurisée.
         $stmt = $pdo->prepare("INSERT INTO customer (first_name, last_name, phone, email)
                                VALUES (:first_name, :last_name, :phone, :email)");
         $stmt->execute([
@@ -262,8 +252,7 @@ Flight::route('POST /passagers', function () {
             ':email' => $customer['email'] !== '' ? $customer['email'] : null
         ]);
     } catch (PDOException $e) {
-        // Gestion simple d'un doublon de téléphone (contrainte UNIQUE).
-        $errors[] = "Impossible d'enregistrer ce passager. Vérifiez que le téléphone n'est pas déjà utilisé.";
+        $errors[] = "Impossible d'enregistrer ce passager. Verifiez que le telephone n'est pas deja utilise.";
         Flight::render('customers_form.php', [
             'title' => 'Nouveau passager',
             'action' => '/passagers',
@@ -274,11 +263,10 @@ Flight::route('POST /passagers', function () {
         return;
     }
 
-    // Redirection après succès (Post/Redirect/Get) : évite le double envoi au rafraîchissement.
+    set_flash('success', 'Passager ajoute avec succes.');
     Flight::redirect('/passagers');
 });
 
-// Affiche le formulaire de modification (GET).
 Flight::route('GET /passagers/@id:[0-9]+/modifier', function ($id) {
     require_role(['user', 'manager', 'admin']);
     $pdo = Database::getConnection();
@@ -303,12 +291,10 @@ Flight::route('GET /passagers/@id:[0-9]+/modifier', function ($id) {
     ]);
 });
 
-// Traite la modification (POST).
 Flight::route('POST /passagers/@id:[0-9]+/modifier', function ($id) {
     require_role(['user', 'manager', 'admin']);
     $pdo = Database::getConnection();
 
-    // Vérifie que le passager existe encore.
     $check = $pdo->prepare("SELECT id FROM customer WHERE id = :id AND deleted_at IS NULL");
     $check->execute([':id' => $id]);
     if (!$check->fetch()) {
@@ -329,7 +315,7 @@ Flight::route('POST /passagers/@id:[0-9]+/modifier', function ($id) {
     $errors = [];
 
     if (!check_form_token($token)) {
-        $errors[] = "Le formulaire a déjà été envoyé ou la session a expiré. Merci de réessayer.";
+        $errors[] = "Le formulaire a deja ete envoye ou la session a expire. Merci de reessayer.";
     }
 
     $errors = array_merge($errors, validate_customer_input($customer));
@@ -360,7 +346,7 @@ Flight::route('POST /passagers/@id:[0-9]+/modifier', function ($id) {
             ':id' => $id
         ]);
     } catch (PDOException $e) {
-        $errors[] = "Impossible de modifier ce passager. Vérifiez que le téléphone n'est pas déjà utilisé.";
+        $errors[] = "Impossible de modifier ce passager. Verifiez que le telephone n'est pas deja utilise.";
         Flight::render('customers_form.php', [
             'title' => 'Modifier le passager',
             'action' => '/passagers/' . $id . '/modifier',
@@ -371,10 +357,10 @@ Flight::route('POST /passagers/@id:[0-9]+/modifier', function ($id) {
         return;
     }
 
+    set_flash('success', 'Passager modifie avec succes.');
     Flight::redirect('/passagers/' . $id);
 });
 
-// Affiche la page de confirmation de suppression (GET).
 Flight::route('GET /passagers/@id:[0-9]+/supprimer', function ($id) {
     require_role(['user', 'manager', 'admin']);
     $pdo = Database::getConnection();
@@ -397,43 +383,39 @@ Flight::route('GET /passagers/@id:[0-9]+/supprimer', function ($id) {
     ]);
 });
 
-// Traite la suppression logique (POST).
 Flight::route('POST /passagers/@id:[0-9]+/supprimer', function ($id) {
     require_role(['user', 'manager', 'admin']);
     $pdo = Database::getConnection();
     $token = $_POST['form_token'] ?? '';
 
     if (!check_form_token($token)) {
-        Flight::response()->status(400);
-        echo "Requête invalide (formulaire déjà envoyé ou session expirée).";
+        set_flash('error', "Action invalide ou session expiree. Merci de reessayer.");
+        Flight::redirect('/passagers');
         return;
     }
 
-    // Suppression logique : on remplit deleted_at au lieu de supprimer la ligne.
     $stmt = $pdo->prepare("UPDATE customer
                            SET deleted_at = CURRENT_TIMESTAMP
                            WHERE id = :id AND deleted_at IS NULL");
     $stmt->execute([':id' => $id]);
 
+    set_flash('success', 'Passager supprime avec succes.');
     Flight::redirect('/passagers');
 });
 
 // =============================
-// Midera - Etape 7 : déconnexion et contrôle des rôles
+// Deconnexion et controle des roles
 // =============================
 
-// Déconnexion (POST) : on détruit la session.
 Flight::route('POST /deconnexion', function () {
-    // On vide le tableau de session.
     $_SESSION = [];
 
-    // Si les cookies de session sont utilisés, on supprime le cookie.
     if (ini_get('session.use_cookies')) {
         $params = session_get_cookie_params();
         setcookie(
-            session_name(), // nom du cookie de session (ex: PHPSESSID)
-            '',              // valeur vide
-            time() - 42000,  // date passée = cookie expiré
+            session_name(),
+            '',
+            time() - 42000,
             $params['path'],
             $params['domain'],
             $params['secure'],
@@ -441,26 +423,22 @@ Flight::route('POST /deconnexion', function () {
         );
     }
 
-    // Détruit la session côté serveur.
     session_destroy();
-
-    // Redirige vers la page de connexion.
+    session_start();
+    set_flash('success', 'Vous etes deconnecte.');
     Flight::redirect('/connexion');
 });
 
-// Exemple de page réservée au gestionnaire et à l'administrateur.
 Flight::route('GET /gestion', function () {
     require_role(['manager', 'admin']);
-    echo '<h1>Espace gestion</h1><p>Page réservée au gestionnaire et à l\'administrateur.</p><p><a href="/">Accueil</a></p>';
+    echo '<h1>Espace gestion</h1><p>Page reservee au gestionnaire et a l\'administrateur.</p><p><a href="/">Accueil</a></p>';
 });
 
-// Exemple de page réservée à l'administrateur.
 Flight::route('GET /admin', function () {
     require_role(['admin']);
-    echo '<h1>Espace administration</h1><p>Page réservée à l\'administrateur.</p><p><a href="/">Accueil</a></p>';
+    echo '<h1>Espace administration</h1><p>Page reservee a l\'administrateur.</p><p><a href="/">Accueil</a></p>';
 });
 
-// 404 personnalisee
 Flight::map('notFound', function () {
     Flight::response()->status(404);
     Flight::render('404.php', ['title' => 'Page introuvable']);

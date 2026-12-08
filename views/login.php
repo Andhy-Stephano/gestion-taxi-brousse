@@ -11,6 +11,8 @@
     <h1>Connexion</h1>
     <p><a href="/">Accueil</a></p>
 
+    <?php require __DIR__ . '/_flash.php'; ?>
+
     <?php if (!empty($error)): ?>
         <p style="color:red;"><?= htmlspecialchars($error) ?></p>
     <?php endif; ?>
