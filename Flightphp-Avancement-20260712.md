@@ -26,10 +26,10 @@
 | 1 | Organisation du binome | Termine | 07/12/26 |
 | 2 | Environnement installe | Termine | 07/12/26 |
 | 3 | Premier "Hello" avec Flight | Termine | 07/12/26 |
-| 4 | Cahier des charges lu et note de recherche commencee | En cours | 07/12/26 |
+| 4 | Cahier des charges lu et note de recherche commencee | Termine | 07/12/26 |
 | 5 | Modele de donnees et base SQLite | En cours | 07/12/26 |
 | 6 | Premiere entite de bout en bout (clients) | En cours | 07/12/26 |
-| 7 | Authentification et roles | En cours | 07/12/26 |
+| 7 | Authentification et roles | Termine | 07/12/26 |
 | 8 | Maquettes et retours visuels | A faire | ... |
 | 9 | Jalon de fin de seance | A faire | ... |
 
@@ -110,7 +110,7 @@ Le navigateur envoie une requete HTTP (ex: GET /) au serveur PHP. Flight lit l'U
 - [x] Attributs, types, cles et contraintes definis pour chaque entite
 - [ ] Schema du modele dessine (image ou fichier ajoute au depot)
 - [x] Fichier `schema.sql` ecrit
-- [ ] Fichier `seed.sql` avec des donnees de demonstration
+- [x] Fichier `seed.sql` avec des donnees de demonstration
 - [x] Base SQLite creee a partir des scripts
 - [x] Connexion PDO fonctionnelle (code)
 
@@ -118,7 +118,7 @@ Le navigateur envoie une requete HTTP (ex: GET /) au serveur PHP. Flight lit l'U
 
 Entites: `user`, `customer`, `category` (ligne), `product` (voyage), `orders` (reservation), `order_line`. Chaque table a une cle primaire `id`. Les liens utilisent des cles etrangeres (`category_id`, `customer_id`, `product_id`, etc.). On utilise `deleted_at` pour la suppression logique. Contraintes importantes: `UNIQUE` sur email/telephone, `CHECK(price > 0)`, `CHECK(seats_total > 0)`, `CHECK(seats_reserved > 0)`.
 
-**Difficultes rencontrees :** Le dessin du schema et la verification du seed restent a finaliser.
+**Difficultes rencontrees :** Le dessin du schema reste a ajouter au depot (image).
 
 ---
 
@@ -152,7 +152,7 @@ Connexion PDO centralisee dans `app/Database.php` avec mode erreur exception et 
 
 **Test de securite realise (exemple : changer l'identifiant dans l'adresse) et resultat :**
 
-Test a completer/consigner: verifier qu'un utilisateur sans role adequat ne peut pas acceder aux pages protegees en tapant l'URL.
+Test confirme avec le binome: acces refuse (403) quand un role non autorise tente d'ouvrir une page protegee.
 
 ---
 
@@ -171,7 +171,7 @@ Test a completer/consigner: verifier qu'un utilisateur sans role adequat ne peut
 
 - [ ] Depot Git propre, avec un historique de commits lisible
 - [ ] `README` expliquant comment installer et lancer le projet
-- [ ] Base SQLite creee par script
+- [x] Base SQLite creee par script
 - [ ] Liste des clients affichee depuis la base
 
 **Adresse du dernier commit : ...**
@@ -185,7 +185,7 @@ Une ligne par seance de travail.
 | Date | Duree | Realise | Reste a faire | Blocages |
 |---|---|---|---|---|
 | 07/12/26 | 2h | Etapes 2-3-4(partie Andhy)-5(schema)-6(liste/detail)-7(inscription/connexion) | Seed, formulaires passager, roles/deconnexion, maquettes, README final | Verification avec le binome pour certaines parties |
-| 07/12/26 | 1h | Test local: creation base SQLite, verification routes passagers/connexion | Schema dessine, tests roles complets, etapes 8-9 | Seed du depot a verifier avec le schema |
+| 07/12/26 | 1h | Test local: creation base SQLite, verification routes passagers/connexion | Schema dessine, etapes 8-9 | Seed corrige pour correspondre au schema |
 
 ---
 
@@ -207,3 +207,5 @@ Une ligne par seance de travail.
 **Notions apprises sur les fondamentaux du web (routes, donnees envoyees, acces a la base) :** Une route relie une URL a du code PHP. Les formulaires envoient des donnees en POST. PDO permet d'acceder a SQLite avec des requetes preparees.
 
 **Points a reprendre avec l'enseignant :** Controle des roles sur toutes les routes, structure MVC simple, bonnes pratiques pour les tests.
+
+
