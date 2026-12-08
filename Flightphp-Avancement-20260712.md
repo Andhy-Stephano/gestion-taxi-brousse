@@ -184,8 +184,10 @@ Une ligne par seance de travail.
 
 | Date | Duree | Realise | Reste a faire | Blocages |
 |---|---|---|---|---|
-| 07/12/26 | 2h | Etapes 2-3-4(partie Andhy)-5(schema)-6(liste/detail)-7(inscription/connexion) | Seed, formulaires passager, roles/deconnexion, maquettes, README final | Verification avec le binome pour certaines parties |
+| 07/12/26 | 4h | Etapes 2-3-4-5(schema)-6(liste/detail)-7(inscription/connexion) | Seed, formulaires passager, roles/deconnexion, maquettes, README final | Verification avec le binome pour certaines parties |
+| 07/12/26 | 2h | Etapes 2-3-4(recherche)-5(schema)-6(liste/detail)-7(inscription/connexion) | Formulaires passager, roles/deconnexion, maquettes, README final | Verification avec le binome pour certaines parties |
 | 07/12/26 | 1h | Test local: creation base SQLite, verification routes passagers/connexion | Schema dessine, etapes 8-9 | Seed corrige pour correspondre au schema |
+| 08/12/26 | 2h | Correction des conflits, mise a jour du suivi et du README, correction du seed, validation des etapes 4 et 7 | Schema dessine, maquettes et retours visuels, jalon final | Aucun |
 
 ---
 
@@ -193,7 +195,7 @@ Une ligne par seance de travail.
 
 | Membre | Principales contributions |
 |---|---|
-| Membre 1 | Environnement, Hello Flight, recherche (partie), schema.sql, connexion PDO, liste/detail passager, inscription/connexion |
+| Membre 1 | Environnement, Hello Flight, recherche , schema.sql, connexion PDO, liste/detail passager, inscription/connexion |
 | Membre 2 | Seed/recherche (partie), formulaires passager, deconnexion/roles, tests |
 
 ---
@@ -207,5 +209,6 @@ Une ligne par seance de travail.
 **Notions apprises sur les fondamentaux du web (routes, donnees envoyees, acces a la base) :** Une route relie une URL a du code PHP. Les formulaires envoient des donnees en POST. PDO permet d'acceder a SQLite avec des requetes preparees.
 
 **Points a reprendre avec l'enseignant :** Controle des roles sur toutes les routes, structure MVC simple, bonnes pratiques pour les tests.
+
 
 
