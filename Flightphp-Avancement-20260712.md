@@ -26,7 +26,7 @@
 | 1 | Organisation du binome | Termine | 07/12/26 |
 | 2 | Environnement installe | Termine | 07/12/26 |
 | 3 | Premier "Hello" avec Flight | Termine | 07/12/26 |
-| 4 | Cahier des charges lu et note de recherche commencee | En cours | 07/12/26 |
+| 4 | Cahier des charges lu et note de recherche commencee | En cours | 08/12/26 |
 | 5 | Modele de donnees et base SQLite | En cours | 07/12/26 |
 | 6 | Premiere entite de bout en bout (clients) | En cours | 07/12/26 |
 | 7 | Authentification et roles | En cours | 07/12/26 |
@@ -75,7 +75,7 @@ Le navigateur envoie une requete HTTP (ex: GET /) au serveur PHP. Flight lit l'U
 ## Etape 4 : Cahier des charges et note de recherche
 
 - [x] Cahier des charges lu par les deux membres
-- [ ] Roles et droits de chaque role definis (tableau ci-dessous)
+- [x] Roles et droits de chaque role definis (tableau ci-dessous)
 - [x] Reponses aux pistes de recherche commencees (partie Andhy)
 
 **Droits par role :**
@@ -111,7 +111,7 @@ Le navigateur envoie une requete HTTP (ex: GET /) au serveur PHP. Flight lit l'U
 - [ ] Schema du modele dessine (image ou fichier ajoute au depot)
 - [x] Fichier `schema.sql` ecrit
 - [ ] Fichier `seed.sql` avec des donnees de demonstration
-- [ ] Base SQLite creee a partir des scripts
+- [x] Base SQLite creee a partir des scripts
 - [x] Connexion PDO fonctionnelle (code)
 
 **Entites retenues et choix importants (cles, contraintes, suppression logique ou non) :**
