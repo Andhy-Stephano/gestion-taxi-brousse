@@ -53,12 +53,20 @@ php -S localhost:8000
 Puis ouvrir : http://localhost:8000
 
 ## Routes disponibles (etat actuel)
-- `/` : accueil
-- `/voyages` : page test
-- `/passagers` : liste des passagers (pagination)
-- `/passagers/{id}` : fiche passager + reservations
-- `/inscription` : creation de compte
-- `/connexion` : connexion
+- / : accueil
+- /voyages : liste des voyages
+- /passagers : liste des passagers (pagination)
+- /passagers/nouveau : ajout d'un passager
+- /passagers/{id} : fiche passager + reservations
+- /passagers/{id}/modifier : modification d'un passager
+- /passagers/{id}/supprimer : suppression (avec confirmation)
+- /inscription : creation de compte
+- /connexion : connexion
+
+## Fonctionnalites ajoutees
+- Messages flash (succes / erreur) apres les actions
+- Etat vide sur les listes (passagers, voyages)
+- Controle d'acces selon le role sur les pages protegees
 
 ## Regles de travail
 - Une branche par tache (ex: `feat/...`, `fix/...`, `docs/...`), pas de travail direct sur `main`.
@@ -84,7 +92,8 @@ A confirmer apres integration du seed (voir `database/seed.sql`).
 - [ ] Etape 5 : Modele de donnees et base SQLite
 - [ ] Etape 6 : Premiere entite (passagers)
 - [x] Etape 7 : Authentification et roles
-- [ ] Etape 8 : Maquettes et retours visuels
+- [x] Etape 8 : Maquettes et retours visuels
 - [ ] Etape 9 : Jalon de fin de seance
+
 
 

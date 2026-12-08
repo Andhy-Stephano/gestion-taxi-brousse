@@ -30,7 +30,7 @@
 | 5 | Modele de donnees et base SQLite | En cours | 07/12/26 |
 | 6 | Premiere entite de bout en bout (clients) | En cours | 07/12/26 |
 | 7 | Authentification et roles | Termine | 07/12/26 |
-| 8 | Maquettes et retours visuels | A faire | ... |
+| 8 | Maquettes et retours visuels | Termine | 08/12/26 |
 | 9 | Jalon de fin de seance | A faire | ... |
 
 ---
@@ -188,6 +188,8 @@ Une ligne par seance de travail.
 | 07/12/26 | 2h | Etapes 2-3-4(recherche)-5(schema)-6(liste/detail)-7(inscription/connexion) | Formulaires passager, roles/deconnexion, maquettes, README final | Verification avec le binome pour certaines parties |
 | 07/12/26 | 1h | Test local: creation base SQLite, verification routes passagers/connexion | Schema dessine, etapes 8-9 | Seed corrige pour correspondre au schema |
 | 08/12/26 | 2h | Correction des conflits, mise a jour du suivi et du README, correction du seed, validation des etapes 4 et 7 | Schema dessine, maquettes et retours visuels, jalon final | Aucun |
+| 08/12/26 | 1h | Ajout des maquettes (connexion, passagers, voyages, reservation) et notes d'accessibilite | Integration retours visuels dans l'app, jalon final | Aucun |
+| 08/12/26 | 1h | Ajout messages flash, etats vides (passagers/voyages) et retours visuels apres actions | Jalon final (etape 9) | Aucun |
 
 ---
 
@@ -209,6 +211,7 @@ Une ligne par seance de travail.
 **Notions apprises sur les fondamentaux du web (routes, donnees envoyees, acces a la base) :** Une route relie une URL a du code PHP. Les formulaires envoient des donnees en POST. PDO permet d'acceder a SQLite avec des requetes preparees.
 
 **Points a reprendre avec l'enseignant :** Controle des roles sur toutes les routes, structure MVC simple, bonnes pratiques pour les tests.
+
 
 
 
