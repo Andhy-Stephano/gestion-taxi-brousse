@@ -80,9 +80,11 @@ A confirmer apres integration du seed (voir `database/seed.sql`).
 - [x] Etape 1 : Organisation du binome
 - [x] Etape 2 : Environnement installe
 - [x] Etape 3 : Premier "Hello" avec Flight
-- [ ] Etape 4 : Cahier des charges lu et note de recherche
+- [x] Etape 4 : Cahier des charges lu et note de recherche
 - [ ] Etape 5 : Modele de donnees et base SQLite
 - [ ] Etape 6 : Premiere entite (passagers)
-- [ ] Etape 7 : Authentification et roles
+- [x] Etape 7 : Authentification et roles
 - [ ] Etape 8 : Maquettes et retours visuels
 - [ ] Etape 9 : Jalon de fin de seance
+
+
