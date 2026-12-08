@@ -4,6 +4,7 @@
 require __DIR__ . '/vendor/autoload.php';
 require __DIR__ . '/app/Database.php';
 require __DIR__ . '/app/CustomerHelpers.php';
+require __DIR__ . '/app/AuthHelpers.php';
 
 session_start();
 
@@ -19,6 +20,8 @@ Flight::route('GET /voyages', function () {
 
 // Liste des passagers avec pagination (GET /passagers?page=1)
 Flight::route('GET /passagers', function () {
+    // Seuls les employés connectés peuvent voir les passagers.
+    require_role(['user', 'manager', 'admin']);
     $pdo = Database::getConnection();
 
     // Numero de page (vient de l'URL). (int) convertit en entier.
@@ -57,6 +60,8 @@ Flight::route('GET /passagers', function () {
 
 // Detail d'un passager (GET /passagers/@id)
 Flight::route('GET /passagers/@id:[0-9]+', function ($id) {
+    // Seuls les employés connectés peuvent voir la fiche passager.
+    require_role(['user', 'manager', 'admin']);
     $pdo = Database::getConnection();
 
     // Requete preparee pour eviter l'injection SQL.
@@ -198,6 +203,7 @@ Flight::route('POST /connexion', function () {
 
 // Affiche le formulaire de création d'un passager (GET).
 Flight::route('GET /passagers/nouveau', function () {
+    require_role(['user', 'manager', 'admin']);
     $formToken = create_form_token();
 
     Flight::render('customers_form.php', [
@@ -211,6 +217,7 @@ Flight::route('GET /passagers/nouveau', function () {
 
 // Traite la création d'un passager (POST).
 Flight::route('POST /passagers', function () {
+    require_role(['user', 'manager', 'admin']);
     $pdo = Database::getConnection();
 
     // Récupération des données du formulaire.
@@ -273,6 +280,7 @@ Flight::route('POST /passagers', function () {
 
 // Affiche le formulaire de modification (GET).
 Flight::route('GET /passagers/@id:[0-9]+/modifier', function ($id) {
+    require_role(['user', 'manager', 'admin']);
     $pdo = Database::getConnection();
     $stmt = $pdo->prepare("SELECT id, first_name, last_name, phone, email
                            FROM customer
@@ -297,6 +305,7 @@ Flight::route('GET /passagers/@id:[0-9]+/modifier', function ($id) {
 
 // Traite la modification (POST).
 Flight::route('POST /passagers/@id:[0-9]+/modifier', function ($id) {
+    require_role(['user', 'manager', 'admin']);
     $pdo = Database::getConnection();
 
     // Vérifie que le passager existe encore.
@@ -367,6 +376,7 @@ Flight::route('POST /passagers/@id:[0-9]+/modifier', function ($id) {
 
 // Affiche la page de confirmation de suppression (GET).
 Flight::route('GET /passagers/@id:[0-9]+/supprimer', function ($id) {
+    require_role(['user', 'manager', 'admin']);
     $pdo = Database::getConnection();
     $stmt = $pdo->prepare("SELECT id, first_name, last_name
                            FROM customer
@@ -389,6 +399,7 @@ Flight::route('GET /passagers/@id:[0-9]+/supprimer', function ($id) {
 
 // Traite la suppression logique (POST).
 Flight::route('POST /passagers/@id:[0-9]+/supprimer', function ($id) {
+    require_role(['user', 'manager', 'admin']);
     $pdo = Database::getConnection();
     $token = $_POST['form_token'] ?? '';
 
@@ -405,6 +416,48 @@ Flight::route('POST /passagers/@id:[0-9]+/supprimer', function ($id) {
     $stmt->execute([':id' => $id]);
 
     Flight::redirect('/passagers');
+});
+
+// =============================
+// Midera - Etape 7 : déconnexion et contrôle des rôles
+// =============================
+
+// Déconnexion (POST) : on détruit la session.
+Flight::route('POST /deconnexion', function () {
+    // On vide le tableau de session.
+    $_SESSION = [];
+
+    // Si les cookies de session sont utilisés, on supprime le cookie.
+    if (ini_get('session.use_cookies')) {
+        $params = session_get_cookie_params();
+        setcookie(
+            session_name(), // nom du cookie de session (ex: PHPSESSID)
+            '',              // valeur vide
+            time() - 42000,  // date passée = cookie expiré
+            $params['path'],
+            $params['domain'],
+            $params['secure'],
+            $params['httponly']
+        );
+    }
+
+    // Détruit la session côté serveur.
+    session_destroy();
+
+    // Redirige vers la page de connexion.
+    Flight::redirect('/connexion');
+});
+
+// Exemple de page réservée au gestionnaire et à l'administrateur.
+Flight::route('GET /gestion', function () {
+    require_role(['manager', 'admin']);
+    echo '<h1>Espace gestion</h1><p>Page réservée au gestionnaire et à l\'administrateur.</p><p><a href="/">Accueil</a></p>';
+});
+
+// Exemple de page réservée à l'administrateur.
+Flight::route('GET /admin', function () {
+    require_role(['admin']);
+    echo '<h1>Espace administration</h1><p>Page réservée à l\'administrateur.</p><p><a href="/">Accueil</a></p>';
 });
 
 // 404 personnalisee
