@@ -9,11 +9,11 @@ PRAGMA foreign_keys = ON;
 -- manager@taxi.mg    -> manager123
 -- guichet1@taxi.mg   -> guichet123
 -- guichet2@taxi.mg   -> guichet123
-INSERT INTO user (first_name, last_name, email, password_hash, role, created_at, deleted_at) VALUES
-('Solo', 'Admin', 'admin@taxi.mg', '$2y$10$00qNyxlSL99ddOPvhXWqGeR4rAi1uMGHmCIRsHtZkaupaVBaa.N7m', 'admin', CURRENT_TIMESTAMP, NULL),
-('Hery', 'Manager', 'manager@taxi.mg', '$2y$10$3KdWpuIdrrKxAFVSoNqUiOJanR.Zm5SupRljDgM1vuYikhIMNIcWa', 'manager', CURRENT_TIMESTAMP, NULL),
-('Miora', 'Guichet', 'guichet1@taxi.mg', '$2y$10$0OCwSF33VqSPYJZ89u.4g.mIq6fb/hPH/dpHYMESyEDkg3DHZrw6e', 'user', CURRENT_TIMESTAMP, NULL),
-('Tiana', 'Guichet', 'guichet2@taxi.mg', '$2y$10$qdzY3PWaRwCKBlfJ7VbUN.kOT9Tyaz.a6Nz.mRNoYkFG/d8TwofT6', 'user', CURRENT_TIMESTAMP, NULL);
+INSERT INTO user (name, email, password_hash, role, created_at, deleted_at) VALUES
+('Solo Admin', 'admin@taxi.mg', '$2y$10$00qNyxlSL99ddOPvhXWqGeR4rAi1uMGHmCIRsHtZkaupaVBaa.N7m', 'admin', CURRENT_TIMESTAMP, NULL),
+('Hery Manager', 'manager@taxi.mg', '$2y$10$3KdWpuIdrrKxAFVSoNqUiOJanR.Zm5SupRljDgM1vuYikhIMNIcWa', 'manager', CURRENT_TIMESTAMP, NULL),
+('Miora Guichet', 'guichet1@taxi.mg', '$2y$10$0OCwSF33VqSPYJZ89u.4g.mIq6fb/hPH/dpHYMESyEDkg3DHZrw6e', 'user', CURRENT_TIMESTAMP, NULL),
+('Tiana Guichet', 'guichet2@taxi.mg', '$2y$10$qdzY3PWaRwCKBlfJ7VbUN.kOT9Tyaz.a6Nz.mRNoYkFG/d8TwofT6', 'user', CURRENT_TIMESTAMP, NULL);
 
 -- =========================
 -- PASSAGERS (customers)
@@ -43,7 +43,7 @@ INSERT INTO category (name, departure_city, arrival_city, created_at, deleted_at
 -- VOYAGES (products)
 -- =========================
 -- category_id fait référence à category.id
-INSERT INTO product (category_id, departure_at, price_ariary, total_seats, created_at, deleted_at) VALUES
+INSERT INTO product (category_id, departure_time, price_ariary, seats_total, created_at, deleted_at) VALUES
 (1, '2026-12-10 07:00:00', 20000, 16, CURRENT_TIMESTAMP, NULL),
 (1, '2026-12-10 14:00:00', 20000, 16, CURRENT_TIMESTAMP, NULL),
 (2, '2026-12-10 08:00:00', 35000, 18, CURRENT_TIMESTAMP, NULL),
@@ -54,16 +54,16 @@ INSERT INTO product (category_id, departure_at, price_ariary, total_seats, creat
 -- RESERVATIONS (orders)
 -- =========================
 -- customer_id = passager, user_id = employé qui a saisi
-INSERT INTO orders (customer_id, user_id, status, reserved_at, created_at, deleted_at) VALUES
-(1, 3, 'confirmed', '2026-12-07 09:00:00', CURRENT_TIMESTAMP, NULL),
-(2, 3, 'confirmed', '2026-12-07 09:30:00', CURRENT_TIMESTAMP, NULL),
-(3, 4, 'pending',   '2026-12-07 10:00:00', CURRENT_TIMESTAMP, NULL);
+INSERT INTO orders (customer_id, user_id, order_date, status, deleted_at) VALUES
+(1, 3, '2026-12-07 09:00:00', 'confirmed', NULL),
+(2, 3, '2026-12-07 09:30:00', 'confirmed', NULL),
+(3, 4, '2026-12-07 10:00:00', 'pending',   NULL);
 
 -- =========================
 -- LIGNES DE RESERVATION (order_line)
 -- =========================
 -- order_id = réservation, product_id = voyage
-INSERT INTO order_line (order_id, product_id, seats, unit_price_ariary, created_at, deleted_at) VALUES
-(1, 1, 2, 20000, CURRENT_TIMESTAMP, NULL),
-(2, 3, 1, 35000, CURRENT_TIMESTAMP, NULL),
-(3, 4, 3, 40000, CURRENT_TIMESTAMP, NULL);
+INSERT INTO order_line (order_id, product_id, seats_reserved, unit_price_ariary) VALUES
+(1, 1, 2, 20000),
+(2, 3, 1, 35000),
+(3, 4, 3, 40000);
