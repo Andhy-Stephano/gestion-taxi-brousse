@@ -10,7 +10,11 @@
 </head>
 <body>
     <h1>Fiche passager</h1>
-    <p><a href="/passagers">Retour a la liste</a></p>
+    <p>
+        <a href="/passagers">Retour a la liste</a> |
+        <a href="/passagers/<?= urlencode((string)$customer['id']) ?>/modifier">Modifier</a> |
+        <a href="/passagers/<?= urlencode((string)$customer['id']) ?>/supprimer">Supprimer</a>
+    </p>
 
     <ul>
         <li><strong>ID :</strong> <?= htmlspecialchars((string)$customer['id']) ?></li>

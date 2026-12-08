@@ -10,7 +10,7 @@
 </head>
 <body>
     <h1>Liste des passagers</h1>
-    <p><a href="/">Accueil</a></p>
+    <p><a href="/">Accueil</a> | <a href="/passagers/nouveau">Nouveau passager</a></p>
 
     <?php if (empty($customers)): ?>
         <p>Aucun passager pour le moment.</p>
