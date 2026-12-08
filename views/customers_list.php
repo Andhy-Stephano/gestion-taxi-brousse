@@ -1,6 +1,5 @@
 ﻿<?php
 // views/customers_list.php
-// $customers, $page, $totalPages sont envoyes par la route.
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -11,6 +10,8 @@
 <body>
     <h1>Liste des passagers</h1>
     <p><a href="/">Accueil</a> | <a href="/passagers/nouveau">Nouveau passager</a></p>
+
+    <?php require __DIR__ . '/_flash.php'; ?>
 
     <?php if (empty($customers)): ?>
         <p>Aucun passager pour le moment.</p>
