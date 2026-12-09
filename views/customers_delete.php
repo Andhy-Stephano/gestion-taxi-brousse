@@ -1,24 +1,25 @@
-<?php
-// views/customers_delete.php
-// Variables attendues : $title, $customer, $formToken
+﻿<?php
+$title = $title ?? 'Supprimer le passager';
+require __DIR__ . '/partials/header.php';
 ?>
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <title><?= htmlspecialchars($title) ?> - Taxi-brousse</title>
-</head>
-<body>
-    <h1>Confirmer la suppression</h1>
+<div class="page-head">
+    <div>
+        <h1>Confirmer la suppression</h1>
+        <p class="muted">Cette action retire le passager de la liste.</p>
+    </div>
+</div>
 
+<div class="card narrow">
     <p>Voulez-vous vraiment supprimer le passager
         <strong><?= htmlspecialchars($customer['first_name'] . ' ' . $customer['last_name']) ?></strong> ?
     </p>
 
     <form method="POST" action="/passagers/<?= urlencode((string)$customer['id']) ?>/supprimer">
         <input type="hidden" name="form_token" value="<?= htmlspecialchars($formToken) ?>">
-        <button type="submit">Oui, supprimer</button>
-        <a href="/passagers/<?= urlencode((string)$customer['id']) ?>">Non, annuler</a>
+        <div class="actions-row">
+            <button type="submit" class="btn btn-danger">Oui, supprimer</button>
+            <a class="btn btn-secondary" href="/passagers/<?= urlencode((string)$customer['id']) ?>">Annuler</a>
+        </div>
     </form>
-</body>
-</html>
+</div>
+<?php require __DIR__ . '/partials/footer.php'; ?>

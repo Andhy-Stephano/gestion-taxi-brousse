@@ -1,22 +1,21 @@
 ﻿<?php
-// views/voyages.php
+$title = $title ?? 'Voyages';
+require __DIR__ . '/partials/header.php';
 ?>
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <title><?= htmlspecialchars($title ?? 'Voyages') ?> - Taxi-brousse</title>
-</head>
-<body>
-    <h1>Voyages</h1>
-    <p><a href="/">Retour a l'accueil</a></p>
+<div class="page-head">
+    <div>
+        <h1>Voyages</h1>
+        <p class="muted">Liste des voyages disponibles.</p>
+    </div>
+</div>
 
-    <?php require __DIR__ . '/_flash.php'; ?>
+<?php require __DIR__ . '/_flash.php'; ?>
 
-    <?php if (empty($products)): ?>
-        <p>Aucun voyage prevu.</p>
-    <?php else: ?>
-        <table border="1" cellpadding="6" cellspacing="0">
+<?php if (empty($products)): ?>
+    <div class="empty">Aucun voyage prevu.</div>
+<?php else: ?>
+    <div class="table-wrap">
+        <table>
             <thead>
                 <tr>
                     <th>Ligne</th>
@@ -36,6 +35,6 @@
                 <?php endforeach; ?>
             </tbody>
         </table>
-    <?php endif; ?>
-</body>
-</html>
+    </div>
+<?php endif; ?>
+<?php require __DIR__ . '/partials/footer.php'; ?>

@@ -1,22 +1,22 @@
 ﻿<?php
-// views/customers_list.php
+$title = $title ?? 'Passagers';
+require __DIR__ . '/partials/header.php';
 ?>
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <title><?= htmlspecialchars($title) ?> - Taxi-brousse</title>
-</head>
-<body>
-    <h1>Liste des passagers</h1>
-    <p><a href="/">Accueil</a> | <a href="/passagers/nouveau">Nouveau passager</a></p>
+<div class="page-head">
+    <div>
+        <h1>Liste des passagers</h1>
+        <p class="muted">Gestion des passagers de la cooperative.</p>
+    </div>
+    <a class="btn" href="/passagers/nouveau">Nouveau passager</a>
+</div>
 
-    <?php require __DIR__ . '/_flash.php'; ?>
+<?php require __DIR__ . '/_flash.php'; ?>
 
-    <?php if (empty($customers)): ?>
-        <p>Aucun passager pour le moment.</p>
-    <?php else: ?>
-        <table border="1" cellpadding="6" cellspacing="0">
+<?php if (empty($customers)): ?>
+    <div class="empty">Aucun passager pour le moment.</div>
+<?php else: ?>
+    <div class="table-wrap">
+        <table>
             <thead>
                 <tr>
                     <th>ID</th>
@@ -38,16 +38,16 @@
                 <?php endforeach; ?>
             </tbody>
         </table>
+    </div>
 
-        <p>
-            Page <?= $page ?> / <?= $totalPages ?>
-            <?php if ($page > 1): ?>
-                - <a href="/passagers?page=<?= $page - 1 ?>">Precedent</a>
-            <?php endif; ?>
-            <?php if ($page < $totalPages): ?>
-                - <a href="/passagers?page=<?= $page + 1 ?>">Suivant</a>
-            <?php endif; ?>
-        </p>
-    <?php endif; ?>
-</body>
-</html>
+    <div class="actions-row" style="margin-top:14px;">
+        <?php if ($page > 1): ?>
+            <a class="btn btn-secondary" href="/passagers?page=<?= $page - 1 ?>">Precedent</a>
+        <?php endif; ?>
+        <span class="muted">Page <?= $page ?> / <?= $totalPages ?></span>
+        <?php if ($page < $totalPages): ?>
+            <a class="btn btn-secondary" href="/passagers?page=<?= $page + 1 ?>">Suivant</a>
+        <?php endif; ?>
+    </div>
+<?php endif; ?>
+<?php require __DIR__ . '/partials/footer.php'; ?>
