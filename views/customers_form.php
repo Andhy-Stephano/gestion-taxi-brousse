@@ -1,20 +1,19 @@
-<?php
-// views/customers_form.php
-// Variables attendues : $title, $action, $customer, $errors, $formToken
+﻿<?php
+$title = $title ?? 'Passager';
+require __DIR__ . '/partials/header.php';
 ?>
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <title><?= htmlspecialchars($title) ?> - Taxi-brousse</title>
-</head>
-<body>
-    <h1><?= htmlspecialchars($title) ?></h1>
-    <p><a href="/passagers">Retour a la liste</a></p>
+<div class="page-head">
+    <div>
+        <h1><?= htmlspecialchars($title) ?></h1>
+        <p class="muted">Renseignez les informations du passager.</p>
+    </div>
+    <a class="btn btn-secondary" href="/passagers">Retour a la liste</a>
+</div>
 
+<div class="card narrow">
     <?php if (!empty($errors)): ?>
-        <div style="color: red;">
-            <p>Veuillez corriger les erreurs suivantes :</p>
+        <div class="alert alert-error">
+            <strong>Veuillez corriger les erreurs suivantes :</strong>
             <ul>
                 <?php foreach ($errors as $error): ?>
                     <li><?= htmlspecialchars($error) ?></li>
@@ -24,33 +23,25 @@
     <?php endif; ?>
 
     <form method="POST" action="<?= htmlspecialchars($action) ?>">
-        <!-- Token anti double envoi / protection CSRF simple -->
         <input type="hidden" name="form_token" value="<?= htmlspecialchars($formToken) ?>">
 
-        <p>
-            <label for="first_name">Prénom :</label><br>
-            <input type="text" id="first_name" name="first_name" value="<?= htmlspecialchars($customer['first_name'] ?? '') ?>" required>
-        </p>
+        <label for="first_name">Prenom</label>
+        <input type="text" id="first_name" name="first_name" value="<?= htmlspecialchars($customer['first_name'] ?? '') ?>" required>
 
-        <p>
-            <label for="last_name">Nom :</label><br>
-            <input type="text" id="last_name" name="last_name" value="<?= htmlspecialchars($customer['last_name'] ?? '') ?>" required>
-        </p>
+        <label for="last_name">Nom</label>
+        <input type="text" id="last_name" name="last_name" value="<?= htmlspecialchars($customer['last_name'] ?? '') ?>" required>
 
-        <p>
-            <label for="phone">Téléphone :</label><br>
-            <input type="text" id="phone" name="phone" value="<?= htmlspecialchars($customer['phone'] ?? '') ?>" required>
-            <br><small>Exemple : 0341200001</small>
-        </p>
+        <label for="phone">Telephone</label>
+        <input type="text" id="phone" name="phone" value="<?= htmlspecialchars($customer['phone'] ?? '') ?>" required>
+        <p class="muted">Exemple : 0341200001</p>
 
-        <p>
-            <label for="email">Email (optionnel) :</label><br>
-            <input type="email" id="email" name="email" value="<?= htmlspecialchars($customer['email'] ?? '') ?>">
-        </p>
+        <label for="email">Email (optionnel)</label>
+        <input type="email" id="email" name="email" value="<?= htmlspecialchars($customer['email'] ?? '') ?>">
 
-        <p>
-            <button type="submit">Enregistrer</button>
-        </p>
+        <div class="actions-row">
+            <button type="submit" class="btn">Enregistrer</button>
+            <a class="btn btn-secondary" href="/passagers">Annuler</a>
+        </div>
     </form>
-</body>
-</html>
+</div>
+<?php require __DIR__ . '/partials/footer.php'; ?>

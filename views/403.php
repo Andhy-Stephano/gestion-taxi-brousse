@@ -1,16 +1,12 @@
-<?php
-// views/403.php
-// Page affichée quand un utilisateur connecté n'a pas le bon rôle.
+﻿<?php
+$title = $title ?? 'Acces refuse';
+require __DIR__ . '/partials/header.php';
 ?>
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <title><?= htmlspecialchars($title ?? 'Accès refusé') ?> - Taxi-brousse</title>
-</head>
-<body>
-    <h1>403 - Accès refusé</h1>
-    <p>Vous n'avez pas le droit d'accéder à cette page.</p>
-    <p><a href="/">Retour à l'accueil</a></p>
-</body>
-</html>
+<div class="card narrow">
+    <h1>403 - Acces refuse</h1>
+    <p>Vous n'avez pas le droit d'acceder a cette page.</p>
+    <div class="actions-row">
+        <a class="btn" href="/">Retour a l'accueil</a>
+    </div>
+</div>
+<?php require __DIR__ . '/partials/footer.php'; ?>

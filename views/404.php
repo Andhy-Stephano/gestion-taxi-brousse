@@ -1,15 +1,12 @@
 ﻿<?php
-// views/404.php
+$title = $title ?? 'Page introuvable';
+require __DIR__ . '/partials/header.php';
 ?>
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <title><?= htmlspecialchars($title ?? '404') ?> - Taxi-brousse</title>
-</head>
-<body>
+<div class="card narrow">
     <h1>404 - Page introuvable</h1>
     <p>La page demandee n'existe pas ou la ressource est introuvable.</p>
-    <p><a href="/">Retour a l'accueil</a></p>
-</body>
-</html>
+    <div class="actions-row">
+        <a class="btn" href="/">Retour a l'accueil</a>
+    </div>
+</div>
+<?php require __DIR__ . '/partials/footer.php'; ?>

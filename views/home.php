@@ -1,40 +1,31 @@
 ﻿<?php
 // views/home.php
-// Vue simple pour la page d'accueil.
-$user = $_SESSION['user'] ?? null;
+$title = $title ?? 'Accueil';
+require __DIR__ . '/partials/header.php';
 ?>
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <title><?= htmlspecialchars($title ?? 'Accueil') ?> - Taxi-brousse</title>
-</head>
-<body>
-    <h1>Bienvenue a la cooperative taxi-brousse</h1>
-    <p>Application de gestion des passagers, voyages et reservations.</p>
+<div class="page-head">
+    <div>
+        <h1>Bienvenue a la cooperative taxi-brousse</h1>
+        <p class="muted">Application de gestion des passagers, voyages et reservations.</p>
+    </div>
+</div>
 
-    <?php if ($user): ?>
-        <p>Connecté : <?= htmlspecialchars($user['name']) ?> (rôle : <?= htmlspecialchars($user['role']) ?>)</p>
+<?php require __DIR__ . '/_flash.php'; ?>
+
+<div class="card">
+    <?php if ($currentUser): ?>
+        <p>Bonjour <strong><?= htmlspecialchars($currentUser['name']) ?></strong>.</p>
+        <p class="muted">Role : <?= htmlspecialchars($currentUser['role']) ?></p>
+        <div class="actions-row">
+            <a class="btn" href="/passagers">Voir les passagers</a>
+            <a class="btn btn-secondary" href="/voyages">Voir les voyages</a>
+        </div>
+    <?php else: ?>
+        <p>Connectez-vous pour acceder a la gestion.</p>
+        <div class="actions-row">
+            <a class="btn" href="/connexion">Se connecter</a>
+            <a class="btn btn-secondary" href="/inscription">Creer un compte</a>
+        </div>
     <?php endif; ?>
-
-    <nav>
-        <ul>
-            <li><a href="/">Accueil</a></li>
-            <li><a href="/voyages">Voyages</a></li>
-            <li><a href="/passagers">Passagers</a></li>
-            <?php if (!$user): ?>
-                <li><a href="/inscription">Inscription</a></li>
-                <li><a href="/connexion">Connexion</a></li>
-            <?php else: ?>
-                <li><a href="/gestion">Gestion</a> (manager/admin)</li>
-                <li><a href="/admin">Admin</a> (admin)</li>
-                <li>
-                    <form method="POST" action="/deconnexion" style="display:inline;">
-                        <button type="submit">Se déconnecter</button>
-                    </form>
-                </li>
-            <?php endif; ?>
-        </ul>
-    </nav>
-</body>
-</html>
+</div>
+<?php require __DIR__ . '/partials/footer.php'; ?>

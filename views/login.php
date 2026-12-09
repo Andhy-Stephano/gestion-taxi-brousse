@@ -1,36 +1,33 @@
 ﻿<?php
-// views/login.php
+$title = $title ?? 'Connexion';
+require __DIR__ . '/partials/header.php';
 ?>
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <title><?= htmlspecialchars($title) ?> - Taxi-brousse</title>
-</head>
-<body>
-    <h1>Connexion</h1>
-    <p><a href="/">Accueil</a></p>
+<div class="page-head">
+    <div>
+        <h1>Connexion</h1>
+        <p class="muted">Connectez-vous pour acceder a l'application.</p>
+    </div>
+</div>
 
+<div class="card narrow">
     <?php require __DIR__ . '/_flash.php'; ?>
 
     <?php if (!empty($error)): ?>
-        <p style="color:red;"><?= htmlspecialchars($error) ?></p>
+        <div class="alert alert-error"><?= htmlspecialchars($error) ?></div>
     <?php endif; ?>
 
     <form method="post" action="/connexion">
-        <p>
-            <label>Email<br>
-                <input type="email" name="email" required>
-            </label>
-        </p>
-        <p>
-            <label>Mot de passe<br>
-                <input type="password" name="password" required>
-            </label>
-        </p>
-        <button type="submit">Se connecter</button>
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" required>
+
+        <label for="password">Mot de passe</label>
+        <input type="password" id="password" name="password" required>
+
+        <div class="actions-row">
+            <button type="submit" class="btn">Se connecter</button>
+        </div>
     </form>
 
-    <p>Pas de compte ? <a href="/inscription">Inscription</a></p>
-</body>
-</html>
+    <p class="muted">Pas de compte ? <a href="/inscription">Inscription</a></p>
+</div>
+<?php require __DIR__ . '/partials/footer.php'; ?>
