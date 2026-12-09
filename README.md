@@ -57,3 +57,14 @@ Puis ouvrir : http://localhost:8000
 - Maquettes papier/Figma a finaliser
 - Tests complets de demonstration
 - Quelques points de validation a confirmer avec le binome
+
+## Etat du projet
+- [x] Etape 1 : Organisation du binome
+- [x] Etape 2 : Environnement installe
+- [x] Etape 3 : Premier "Hello" avec Flight
+- [x] Etape 4 : Cahier des charges lu et note de recherche
+- [x] Etape 5 : Modele de donnees et base SQLite
+- [x] Etape 6 : Premiere entite (passagers)
+- [x] Etape 7 : Authentification et roles
+- [x] Etape 8 : Maquettes et retours visuels
+- [x] Etape 9 : Jalon de fin de seance

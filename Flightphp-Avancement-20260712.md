@@ -31,7 +31,7 @@
 | 6 | Premiere entite de bout en bout (clients) | En cours | 07/12/26 |
 | 7 | Authentification et roles | Termine | 07/12/26 |
 | 8 | Maquettes et retours visuels | Termine | 08/12/26 |
-| 9 | Jalon de fin de seance | A faire | ... |
+| 9 | Jalon de fin de seance | Termine | 09/12/26 |
 
 ---
 
@@ -158,23 +158,23 @@ Test confirme avec le binome: acces refuse (403) quand un role non autorise tent
 
 ## Etape 8 : Maquettes et retours visuels
 
-- [ ] Croquis ou maquettes des ecrans principaux ajoutes au depot
-- [ ] Messages de succes et d'erreur presents
-- [ ] Etat "liste vide" present
-- [ ] Indicateur de chargement ou retour apres une action
+- [x] Croquis ou maquettes des ecrans principaux ajoutes au depot
+- [x] Messages de succes et d'erreur presents
+- [x] Etat \"liste vide\" present
+- [x] Indicateur de chargement ou retour apres une action
 
-**Decisions de design prises (couleurs, polices, composants) :** ...
+**Decisions de design prises (couleurs, polices, composants) :** Menu simple en haut (Accueil, Voyages, Passagers, Connexion/Inscription). Couleurs contrastees (bleu fonce/blanc), police Arial, champs et boutons avec hauteur minimale 44 px. Messages flash vert (succes) et rouge (erreur), etats vides pour les listes.
 
 ---
 
 ## Etape 9 : Jalon de fin de seance
 
-- [ ] Depot Git propre, avec un historique de commits lisible
-- [ ] `README` expliquant comment installer et lancer le projet
+- [x] Depot Git propre, avec un historique de commits lisible
+- [x] `README` expliquant comment installer et lancer le projet
 - [x] Base SQLite creee par script
-- [ ] Liste des clients affichee depuis la base
+- [x] Liste des clients affichee depuis la base
 
-**Adresse du dernier commit : ...**
+**Adresse du dernier commit : 840ada6 (feat/design, pousse sur GitHub)**
 
 ---
 
@@ -190,6 +190,7 @@ Une ligne par seance de travail.
 | 08/12/26 | 2h | Correction des conflits, mise a jour du suivi et du README, correction du seed, validation des etapes 4 et 7 | Schema dessine, maquettes et retours visuels, jalon final | Aucun |
 | 08/12/26 | 1h | Ajout des maquettes (connexion, passagers, voyages, reservation) et notes d'accessibilite | Integration retours visuels dans l'app, jalon final | Aucun |
 | 08/12/26 | 1h | Ajout messages flash, etats vides (passagers/voyages) et retours visuels apres actions | Jalon final (etape 9) | Aucun |
+| 09/12/26 | 1h | Ajout du design CSS sur les pages, verification des livrables, mise a jour du suivi | Merge des branches et preparation rendu GitLab | Aucun |
 
 ---
 
@@ -211,6 +212,7 @@ Une ligne par seance de travail.
 **Notions apprises sur les fondamentaux du web (routes, donnees envoyees, acces a la base) :** Une route relie une URL a du code PHP. Les formulaires envoient des donnees en POST. PDO permet d'acceder a SQLite avec des requetes preparees.
 
 **Points a reprendre avec l'enseignant :** Controle des roles sur toutes les routes, structure MVC simple, bonnes pratiques pour les tests.
+
 
 
 
