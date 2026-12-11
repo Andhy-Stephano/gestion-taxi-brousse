@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 // index.php : point d'entree de l'application.
 
 require __DIR__ . '/vendor/autoload.php';
@@ -986,9 +986,16 @@ Flight::route('GET /reservations', function () {
     $status = (string)($_GET['status'] ?? '');
     $date = (string)($_GET['date'] ?? '');
     $line = (string)($_GET['line'] ?? '');
+    $sort = (string)($_GET['sort'] ?? 'date');
+    $dir = strtolower((string)($_GET['dir'] ?? 'desc')) === 'asc' ? 'ASC' : 'DESC';
 
     $where = ["o.deleted_at IS NULL"];
     $params = [];
+    $current = current_user();
+    if (($current['role'] ?? '') === 'user') {
+        $where[] = "o.user_id = :uid";
+        $params[':uid'] = (int)($current['id'] ?? 0);
+    }
 
     if ($q !== '') {
         $where[] = "(c.first_name LIKE :q OR c.last_name LIKE :q OR (c.first_name || ' ' || c.last_name) LIKE :q)";
@@ -1007,6 +1014,14 @@ Flight::route('GET /reservations', function () {
         $params[':line'] = (int)$line;
     }
 
+    $sortMap = [
+        'date' => 'o.order_date',
+        'passager' => 'c.last_name',
+        'total' => 'o.total',
+        'statut' => 'o.status',
+        'id' => 'o.id'
+    ];
+    $orderBy = $sortMap[$sort] ?? 'o.order_date';
     $sql = "SELECT o.id, o.order_date, o.status, o.total,
                    c.first_name, c.last_name, c.phone,
                    COUNT(ol2.id) AS lines_count
@@ -1015,7 +1030,7 @@ Flight::route('GET /reservations', function () {
             LEFT JOIN order_line ol2 ON ol2.order_id = o.id
             WHERE " . implode(' AND ', $where) . "
             GROUP BY o.id
-            ORDER BY o.order_date DESC, o.id DESC";
+            ORDER BY " . $orderBy . " " . $dir . ", o.id DESC";
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     $reservations = $stmt->fetchAll();
@@ -1029,7 +1044,9 @@ Flight::route('GET /reservations', function () {
         'q' => $q,
         'status' => $status,
         'date' => $date,
-        'line' => $line
+        'line' => $line,
+        'sort' => $sort,
+        'dir' => strtolower($dir)
     ]);
 });
 
@@ -1200,12 +1217,19 @@ Flight::route('GET /reservations/@id:[0-9]+', function ($id) {
     require_role(['user', 'manager', 'admin']);
     $pdo = Database::getConnection();
 
+    $ownerWhere = '';
+    $params = [':id' => $id];
+    $current = current_user();
+    if (($current['role'] ?? '') === 'user') {
+        $ownerWhere = ' AND o.user_id = :uid';
+        $params[':uid'] = (int)($current['id'] ?? 0);
+    }
     $stmt = $pdo->prepare("SELECT o.id, o.user_id, o.order_date, o.status, o.total,
                                   c.first_name, c.last_name, c.phone, c.email
                            FROM orders o
                            JOIN customer c ON c.id = o.customer_id
-                           WHERE o.id = :id AND o.deleted_at IS NULL");
-    $stmt->execute([':id' => $id]);
+                           WHERE o.id = :id AND o.deleted_at IS NULL" . $ownerWhere);
+    $stmt->execute($params);
     $order = $stmt->fetch();
 
     if (!$order) {
