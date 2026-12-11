@@ -5,13 +5,13 @@
 PRAGMA foreign_keys = ON;
 
 DROP TABLE IF EXISTS order_status_history;
-DROP TABLE IF EXISTS audit_log;
 DROP TABLE IF EXISTS auth_token;
 DROP TABLE IF EXISTS order_line;
 DROP TABLE IF EXISTS orders;
 DROP TABLE IF EXISTS product;
 DROP TABLE IF EXISTS category;
 DROP TABLE IF EXISTS customer;
+DROP TABLE IF EXISTS audit_log;
 DROP TABLE IF EXISTS user_token;
 DROP TABLE IF EXISTS user;
 
@@ -21,10 +21,9 @@ CREATE TABLE user (
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
     pending_email TEXT NULL,
+    email_verified_at TEXT NULL,
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('user', 'manager', 'admin')),
-    email_verified_at TEXT NULL, -- Niveau 3 (Midera étape 2) : date de vérification e-mail
-    pending_email TEXT NULL,     -- Niveau 3 (Andhy étape 2) : nouvelle adresse en attente
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted_at TEXT NULL
 );
@@ -44,6 +43,23 @@ CREATE TABLE user_token (
 
 CREATE INDEX idx_user_token_hash ON user_token(token_hash);
 CREATE INDEX idx_user_token_user_type ON user_token(user_id, type);
+
+-- Journal des actions sensibles (admin). user_id peut etre NULL (ex: action avant connexion).
+CREATE TABLE audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NULL,
+    action TEXT NOT NULL,
+    entity TEXT NULL,
+    entity_id INTEGER NULL,
+    details TEXT NULL,
+    ip TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES user(id)
+);
+
+CREATE INDEX idx_audit_action ON audit_log(action);
+CREATE INDEX idx_audit_user ON audit_log(user_id);
+CREATE INDEX idx_audit_created ON audit_log(created_at);
 
 -- Table des passagers.
 CREATE TABLE customer (
@@ -95,6 +111,20 @@ CREATE TABLE orders (
     FOREIGN KEY (user_id) REFERENCES user(id)
 );
 
+-- Historique des changements de statut d'une reservation (Niveau 3 - etape 4).
+CREATE TABLE order_status_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL,
+    old_status TEXT NULL,
+    new_status TEXT NOT NULL,
+    user_id INTEGER NULL,
+    changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (order_id) REFERENCES orders(id),
+    FOREIGN KEY (user_id) REFERENCES user(id)
+);
+
+CREATE INDEX idx_status_history_order ON order_status_history(order_id);
+
 -- Table des lignes de reservation (places reservees sur un voyage).
 -- seats_reserved = quantite (quantity), unit_price_ariary = prix unitaire copie (unit_price).
 CREATE TABLE order_line (
@@ -107,4 +137,9 @@ CREATE TABLE order_line (
     FOREIGN KEY (product_id) REFERENCES product(id)
 );
 
-
+-- Index utiles pour les listes, la recherche et les places disponibles.
+CREATE INDEX idx_product_category ON product(category_id);
+CREATE INDEX idx_orders_customer ON orders(customer_id);
+CREATE INDEX idx_orders_date ON orders(order_date);
+CREATE INDEX idx_order_line_order ON order_line(order_id);
+CREATE INDEX idx_order_line_product ON order_line(product_id);

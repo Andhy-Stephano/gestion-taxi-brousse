@@ -1,23 +1,13 @@
 <?php
 // app/OrderStatusService.php
-// Niveau 3 - Etape 4 (Midera) : transitions de statut + historique.
-// Les transitions autorisées sont définies dans UN SEUL tableau PHP.
+// Niveau 3 - Etape 4 : transitions de statut de reservation + historique.
+// Les transitions autorisees sont definies dans UN SEUL tableau PHP,
+// et le controle est fait cote serveur (l'interface peut etre manipulee).
 
 class OrderStatusService
 {
-    /**
-     * Tableau des transitions autorisées.
-     * Clé = statut de départ.
-     * Valeur = liste des règles possibles (next = statut cible, roles = rôles autorisés).
-     *
-     * Proposition de départ (à ajuster avec Andhy) :
-     * - draft -> validated (utilisateur propriétaire ou gestionnaire)
-     * - validated -> delivered (gestionnaire)
-     * - draft ou validated -> cancelled (gestionnaire seulement)
-     *
-     * On garde aussi la compatibilité avec le schéma actuel (pending/confirmed/cancelled)
-     * si des données existent déjà.
-     */
+    // Tableau unique des transitions autorisees.
+    // next = statut cible, roles = roles autorises, owner_allowed = proprietaire autorise.
     public static function transitions(): array
     {
         return [
@@ -29,102 +19,98 @@ class OrderStatusService
                 ['next' => 'delivered', 'roles' => ['manager', 'admin'], 'owner_allowed' => false],
                 ['next' => 'cancelled', 'roles' => ['manager', 'admin'], 'owner_allowed' => false],
             ],
-            // Compatibilité avec l'ancien schéma
-            'pending' => [
-                ['next' => 'confirmed', 'roles' => ['manager', 'admin'], 'owner_allowed' => false],
-                ['next' => 'cancelled', 'roles' => ['manager', 'admin'], 'owner_allowed' => false],
-            ],
-            'confirmed' => [
-                ['next' => 'delivered', 'roles' => ['manager', 'admin'], 'owner_allowed' => false],
-                ['next' => 'cancelled', 'roles' => ['manager', 'admin'], 'owner_allowed' => false],
-            ],
-            // delivered / cancelled : pas de sortie
         ];
     }
 
-    // Vérifie si la transition est autorisée côté serveur.
+    // Statuts cibles autorises pour un utilisateur et une reservation donnes.
+    public static function allowedNextStatuses(string $oldStatus, array $user, array $order): array
+    {
+        $result = [];
+        foreach (self::transitions()[$oldStatus] ?? [] as $rule) {
+            if (self::ruleAllows($rule, $user, $order)) {
+                $result[] = $rule['next'];
+            }
+        }
+        return $result;
+    }
+
+    private static function ruleAllows(array $rule, array $user, array $order): bool
+    {
+        $role = $user['role'] ?? '';
+        $isOwner = isset($order['user_id']) && (int) $order['user_id'] === (int) ($user['id'] ?? 0);
+
+        if (in_array($role, $rule['roles'], true)) {
+            if ($role === 'user') {
+                return !empty($rule['owner_allowed']) && $isOwner;
+            }
+            return true;
+        }
+
+        return !empty($rule['owner_allowed']) && $isOwner;
+    }
+
     public static function canTransition(string $oldStatus, string $newStatus, array $user, array $order): bool
     {
-        $rules = self::transitions()[$oldStatus] ?? [];
-        foreach ($rules as $rule) {
-            if ($rule['next'] !== $newStatus) {
-                continue;
-            }
-            $role = $user['role'] ?? '';
-            $isOwner = isset($order['user_id']) && (int)$order['user_id'] === (int)($user['id'] ?? 0);
-
-            // Autorisé si le rôle est dans la liste, ou si propriétaire autorisé et c'est bien le propriétaire.
-            if (in_array($role, $rule['roles'], true)) {
-                if ($role === 'user') {
-                    // Un simple utilisateur ne peut valider que sa propre réservation (si owner_allowed)
-                    return !empty($rule['owner_allowed']) && $isOwner;
-                }
-                return true; // manager/admin
-            }
-
-            // Cas propriétaire explicitement autorisé
-            if (!empty($rule['owner_allowed']) && $isOwner) {
+        foreach (self::transitions()[$oldStatus] ?? [] as $rule) {
+            if ($rule['next'] === $newStatus && self::ruleAllows($rule, $user, $order)) {
                 return true;
             }
         }
         return false;
     }
 
-    /**
-     * Change le statut d'une réservation et enregistre l'historique dans la MÊME transaction.
-     * Lance une Exception si transition interdite.
-     */
+    // Change le statut et enregistre l'historique dans la MEME transaction PDO.
+    // Lance une RuntimeException si la transition est interdite.
     public static function changeStatus(PDO $pdo, int $orderId, string $newStatus, array $user): void
     {
-        // On récupère la réservation (verrou logique via transaction)
         $stmt = $pdo->prepare("SELECT id, user_id, status, deleted_at FROM orders WHERE id = :id");
         $stmt->execute([':id' => $orderId]);
         $order = $stmt->fetch();
 
         if (!$order) {
-            throw new RuntimeException("Réservation introuvable.");
+            throw new RuntimeException("Reservation introuvable.");
         }
         if (!empty($order['deleted_at'])) {
-            throw new RuntimeException("Réservation supprimée.");
+            throw new RuntimeException("Reservation supprimee.");
         }
 
         $oldStatus = $order['status'];
         if ($oldStatus === $newStatus) {
-            return; // rien à faire
+            return;
         }
 
-        // Contrôle côté serveur (important : l'interface peut être manipulée)
+        // Controle cote serveur : indispensable, meme si l'interface cache le bouton.
         if (!self::canTransition($oldStatus, $newStatus, $user, $order)) {
-            throw new RuntimeException("Transition de statut non autorisée.");
+            throw new RuntimeException("Transition de statut non autorisee.");
         }
 
-        $startedTransaction = false;
+        $started = false;
         try {
             if (!$pdo->inTransaction()) {
                 $pdo->beginTransaction();
-                $startedTransaction = true;
+                $started = true;
             }
 
-            // 1) Mettre à jour le statut
             $upd = $pdo->prepare("UPDATE orders SET status = :status WHERE id = :id");
             $upd->execute([':status' => $newStatus, ':id' => $orderId]);
 
-            // 2) Enregistrer l'historique dans la même transaction
-            $hist = $pdo->prepare("INSERT INTO order_status_history (order_id, old_status, new_status, user_id, changed_at)
-                                   VALUES (:order_id, :old_status, :new_status, :user_id, :changed_at)");
+            $hist = $pdo->prepare(
+                "INSERT INTO order_status_history (order_id, old_status, new_status, user_id, changed_at)
+                 VALUES (:order_id, :old_status, :new_status, :user_id, :changed_at)"
+            );
             $hist->execute([
                 ':order_id' => $orderId,
                 ':old_status' => $oldStatus,
                 ':new_status' => $newStatus,
                 ':user_id' => $user['id'] ?? null,
-                ':changed_at' => date('Y-m-d H:i:s')
+                ':changed_at' => date('Y-m-d H:i:s'),
             ]);
 
-            if ($startedTransaction) {
+            if ($started) {
                 $pdo->commit();
             }
         } catch (Throwable $e) {
-            if ($startedTransaction && $pdo->inTransaction()) {
+            if ($started && $pdo->inTransaction()) {
                 $pdo->rollBack();
             }
             throw $e;

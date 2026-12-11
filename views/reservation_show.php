@@ -21,6 +21,21 @@ require __DIR__ . '/partials/header.php';
         <li><strong>Statut :</strong> <span class="badge badge-<?= htmlspecialchars($order['status']) ?>"><?= htmlspecialchars(reservation_status_label($order['status'])) ?></span></li>
         <li><strong>Total :</strong> <?= htmlspecialchars((string)$order['total']) ?> Ar</li>
     </ul>
+
+    <?php if (!empty($allowedStatuses)): ?>
+        <form method="POST" action="/reservations/<?= (int)$order['id'] ?>/statut" class="inline-form" style="margin-top:12px;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+            <input type="hidden" name="form_token" value="<?= htmlspecialchars($formToken ?? '') ?>">
+            <div>
+                <label for="status">Changer le statut</label>
+                <select id="status" name="status">
+                    <?php foreach ($allowedStatuses as $s): ?>
+                        <option value="<?= htmlspecialchars($s) ?>"><?= htmlspecialchars(reservation_status_label($s)) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <button type="submit" class="btn">Mettre a jour</button>
+        </form>
+    <?php endif; ?>
 </div>
 
 <h2>Lignes</h2>
@@ -48,4 +63,32 @@ require __DIR__ . '/partials/header.php';
         </tbody>
     </table>
 </div>
+
+<h2>Historique des statuts</h2>
+<?php if (empty($history)): ?>
+    <p class="empty-state">Aucun changement de statut enregistre (la table d'historique sera remplie quand les changements de statut seront actives).</p>
+<?php else: ?>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Ancien statut</th>
+                    <th>Nouveau statut</th>
+                    <th>Utilisateur</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($history as $h): ?>
+                    <tr>
+                        <td><?= htmlspecialchars($h['changed_at']) ?></td>
+                        <td><?= htmlspecialchars(reservation_status_label((string)($h['old_status'] ?? ''))) ?></td>
+                        <td><?= htmlspecialchars(reservation_status_label((string)$h['new_status'])) ?></td>
+                        <td><?= htmlspecialchars($h['user_name'] ?? '-') ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+<?php endif; ?>
 <?php require __DIR__ . '/partials/footer.php'; ?>

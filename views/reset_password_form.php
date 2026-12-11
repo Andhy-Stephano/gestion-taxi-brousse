@@ -6,7 +6,7 @@ require __DIR__ . '/partials/header.php';
     <div>
         <p class="muted"><a href="/">Accueil</a> / Nouveau mot de passe</p>
         <h1>Choisir un nouveau mot de passe</h1>
-        <p class="muted">Le lien est valable une seule fois et pour une durée limitée.</p>
+        <p class="muted">Le lien est valable une seule fois et pour une duree limitee.</p>
     </div>
 </div>
 
@@ -23,7 +23,7 @@ require __DIR__ . '/partials/header.php';
 <?php endif; ?>
 
 <div class="card">
-    <form method="POST" action="/reinitialiser-mot-de-passe" data-enhanced="1">
+    <form method="POST" action="/mot-de-passe/reinitialiser">
         <input type="hidden" name="token" value="<?= htmlspecialchars($token ?? '') ?>">
         <div class="form-group">
             <label for="password">Nouveau mot de passe</label>

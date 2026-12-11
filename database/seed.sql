@@ -2,7 +2,12 @@
 -- Donnees de demonstration compatibles avec database/schema.sql.
 PRAGMA foreign_keys = ON;
 
-
+-- Comptes de demonstration (mots de passe : admin123, manager123, guichet123).
+INSERT INTO user (name, email, password_hash, role, email_verified_at) VALUES
+('Solo Admin', 'admin@taxi.mg', '$2y$10$00qNyxlSL99ddOPvhXWqGeR4rAi1uMGHmCIRsHtZkaupaVBaa.N7m', 'admin', CURRENT_TIMESTAMP),
+('Hery Manager', 'manager@taxi.mg', '$2y$10$3KdWpuIdrrKxAFVSoNqUiOJanR.Zm5SupRljDgM1vuYikhIMNIcWa', 'manager', CURRENT_TIMESTAMP),
+('Miora Guichet', 'guichet1@taxi.mg', '$2y$10$0OCwSF33VqSPYJZ89u.4g.mIq6fb/hPH/dpHYMESyEDkg3DHZrw6e', 'user', CURRENT_TIMESTAMP),
+('Tiana Guichet', 'guichet2@taxi.mg', '$2y$10$qdzY3PWaRwCKBlfJ7VbUN.kOT9Tyaz.a6Nz.mRNoYkFG/d8TwofT6', 'user', CURRENT_TIMESTAMP);
 
 INSERT INTO customer (first_name, last_name, phone, email) VALUES
 ('Ravo', 'Rakoto', '0341200001', 'ravo.rakoto@example.com'),
