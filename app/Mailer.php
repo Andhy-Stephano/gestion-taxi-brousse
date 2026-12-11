@@ -49,8 +49,9 @@ class Mailer
                 $mail->Port = (int) self::env('SMTP_PORT', '587');
                 $mail->SMTPAuth = true;
                 $mail->Username = self::env('SMTP_USER');
-                $mail->Password = self::env('SMTP_PASS');
-                $mail->setFrom(self::env('SMTP_FROM', 'no-reply@taxi-brousse.local'), self::env('SMTP_FROM_NAME', 'Taxi Brousse'));
+                $mail->Password = self::env('SMTP_PASS', self::env('SMTP_PASSWORD', ''));
+                $from = self::env('SMTP_FROM', self::env('MAIL_FROM', 'no-reply@taxi-brousse.local'));
+                $mail->setFrom($from, self::env('SMTP_FROM_NAME', 'Taxi Brousse'));
                 $mail->addAddress($to);
                 $mail->Subject = $subject;
                 $mail->Body = $body;
