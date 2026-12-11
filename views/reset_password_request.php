@@ -17,7 +17,7 @@ require __DIR__ . '/partials/header.php';
 <?php endif; ?>
 
 <div class="card">
-    <form method="POST" action="/mot-de-passe-oublie">
+    <form method="POST" action="/mot-de-passe-oublie" data-enhanced="1">
         <div class="form-group">
             <label for="email">Adresse e-mail</label>
             <input type="email" id="email" name="email" required>

@@ -23,7 +23,7 @@ require __DIR__ . '/partials/header.php';
 <?php endif; ?>
 
 <div class="card">
-    <form method="POST" action="/reinitialiser-mot-de-passe">
+    <form method="POST" action="/reinitialiser-mot-de-passe" data-enhanced="1">
         <input type="hidden" name="token" value="<?= htmlspecialchars($token ?? '') ?>">
         <div class="form-group">
             <label for="password">Nouveau mot de passe</label>
