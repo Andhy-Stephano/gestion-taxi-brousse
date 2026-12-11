@@ -56,7 +56,7 @@ Puis ouvrir : http://localhost:8000
 
 ## Envoi des e-mails (simulation)
 En developpement, les e-mails ne sont pas envoyes : ils sont ecrits dans `var/mails.log` (mode `MAIL_MODE=log` dans `.env`).
-Cela concerne le mot de passe oublie et la confirmation de changement d'adresse.
+Cela concerne le mot de passe oublie, la verification de l'adresse email et la confirmation de changement d'adresse.
 
 Pour lire les derniers messages (lien de reinitialisation / confirmation) :
 
@@ -76,15 +76,19 @@ Si `MAIL_MODE=smtp` est configure (et PHPMailer installe), l'application envoie 
 
 ## Fonctionnalites
 - Inscription, connexion et deconnexion (mot de passe hache).
-- Mot de passe oublie : jeton a usage unique, hache en base, lien ecrit dans `var/mails.log` (message identique que le compte existe ou non).
+- Mot de passe oublie : jeton a usage unique, hache en base, lien ecrit dans `var/mails.log` (message identique que le compte existe ou non), limite de 3 demandes par 15 minutes.
+- Verification de l'adresse email : lien a l'inscription, page `/verification-email`, renvoi possible via `/verification-email/renvoyer` (reservation bloquee tant que l'adresse n'est pas verifiee).
 - Profil : modification du nom, changement d'adresse avec confirmation par lien envoye a la nouvelle adresse (l'ancienne reste active jusqu'au clic), changement de mot de passe avec verification de l'ancien.
 - Controle d'acces par role (utilisateur, gestionnaire, administrateur).
 - Passagers : liste avec pagination, fiche, ajout, modification, suppression logique.
 - Voyages : liste avec ligne/trajet, detail, creation et modification (gestionnaire/admin), suppression logique.
 - Reservations : creation multi-lignes (prix unitaire copie, total recalcule en PHP dans une transaction), refus si places insuffisantes.
+- Statuts de reservation : transitions controlees cote serveur (brouillon, validee, livree, annulee) et historique affiche sur la fiche (`order_status_history`).
 - Liste des reservations : recherche par passager (debounce), filtres statut/date/ligne conserves dans l'adresse, message si aucun resultat.
 - Tableau de bord : chiffre d'affaires, reservations du jour, en attente, graphique d'evolution (Chart.js).
 - Journal des actions sensibles : `/admin/journal` (admin), pagination et filtres.
+- Suppressions definitives (admin) pour les passagers et voyages sans historique lie.
+- Gestion des roles : `/admin/utilisateurs` (admin), chaque changement est journalise.
 - Navigation : fil d'Ariane, messages flash, etats vides, indicateur de chargement.
 - Charte graphique : voir `docs/charte-graphique.md`.
 
@@ -96,5 +100,4 @@ Si `MAIL_MODE=smtp` est configure (et PHPMailer installe), l'application envoie 
 - `public/css/app.css` et `public/js/app.js` : styles et interactions.
 
 ## Reste a faire
-- Finaliser la partie binome (statuts, tri serveur, suppression definitive, tests de demonstration).
-- Tests de demonstration complets.
+- Tests de demonstration complets (recapitulatif dans `Avancement_binome_niveau3_partie1.md`).
