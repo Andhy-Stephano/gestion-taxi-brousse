@@ -786,6 +786,112 @@ Flight::route('GET /admin', function () {
 
 });
 
+// =============================
+// Niveau 3 Partie 2 - Etape 1 (Midera) : corbeille + restauration
+// =============================
+
+Flight::route('GET /corbeille', function () {
+    require_role(['manager', 'admin']);
+    $pdo = Database::getConnection();
+
+    // Pagination simple côté serveur
+    $page = isset($_GET['page']) && ctype_digit((string)$_GET['page']) ? (int)$_GET['page'] : 1;
+    if ($page < 1) { $page = 1; }
+    $perPage = 10;
+    $offset = ($page - 1) * $perPage;
+
+    // Compter le total (pour la pagination)
+    $countCustomers = (int)$pdo->query("SELECT COUNT(*) FROM customer WHERE deleted_at IS NOT NULL")->fetchColumn();
+    $countProducts  = (int)$pdo->query("SELECT COUNT(*) FROM product WHERE deleted_at IS NOT NULL")->fetchColumn();
+    $countOrders    = (int)$pdo->query("SELECT COUNT(*) FROM orders WHERE deleted_at IS NOT NULL")->fetchColumn();
+    $totalItems = $countCustomers + $countProducts + $countOrders;
+    $totalPages = max(1, (int)ceil($totalItems / $perPage));
+
+    // Listes des éléments supprimés (deleted_at rempli)
+    $stmt = $pdo->prepare("SELECT id, first_name, last_name, phone, deleted_at
+                           FROM customer
+                           WHERE deleted_at IS NOT NULL
+                           ORDER BY deleted_at DESC
+                           LIMIT :limit OFFSET :offset");
+    $stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
+    $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+    $stmt->execute();
+    $customers = $stmt->fetchAll();
+
+    $stmt = $pdo->prepare("SELECT p.id, p.departure_time, p.deleted_at, c.name AS line_name
+                           FROM product p
+                           LEFT JOIN category c ON c.id = p.category_id
+                           WHERE p.deleted_at IS NOT NULL
+                           ORDER BY p.deleted_at DESC
+                           LIMIT :limit OFFSET :offset");
+    $stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
+    $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+    $stmt->execute();
+    $products = $stmt->fetchAll();
+
+    $stmt = $pdo->prepare("SELECT o.id, o.order_date, o.status, o.deleted_at,
+                                  cu.first_name, cu.last_name
+                           FROM orders o
+                           LEFT JOIN customer cu ON cu.id = o.customer_id
+                           WHERE o.deleted_at IS NOT NULL
+                           ORDER BY o.deleted_at DESC
+                           LIMIT :limit OFFSET :offset");
+    $stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
+    $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+    $stmt->execute();
+    $orders = $stmt->fetchAll();
+
+    Flight::render('trash.php', [
+        'title' => 'Corbeille',
+        'customers' => $customers,
+        'products' => $products,
+        'orders' => $orders,
+        'page' => $page,
+        'totalPages' => $totalPages,
+        'formToken' => create_form_token()
+    ]);
+});
+
+Flight::route('POST /corbeille/restaurer', function () {
+    require_role(['manager', 'admin']);
+    $pdo = Database::getConnection();
+
+    $token = $_POST['form_token'] ?? '';
+    if (!check_form_token($token)) {
+        set_flash('error', "Action invalide ou session expirée. Merci de réessayer.");
+        Flight::redirect('/corbeille');
+        return;
+    }
+
+    // Liste blanche : on n'accepte que ces types (évite d'injecter un nom de table)
+    $type = $_POST['type'] ?? '';
+    $id = $_POST['id'] ?? '';
+    $allowed = [
+        'customer' => 'customer',
+        'product'  => 'product',
+        'order'    => 'orders'
+    ];
+
+    if (!isset($allowed[$type]) || !ctype_digit((string)$id)) {
+        set_flash('error', "Demande de restauration invalide.");
+        Flight::redirect('/corbeille');
+        return;
+    }
+
+    $table = $allowed[$type];
+
+    // Règle choisie (simple) : restaurer seulement l'élément demandé.
+    // Si le parent est supprimé (ex: client supprimé mais réservation restaurée), la donnée reste cohérente en base
+    // mais peut ne pas apparaître dans certaines listes : il faut restaurer le parent séparément.
+    $stmt = $pdo->prepare("UPDATE $table SET deleted_at = NULL WHERE id = :id AND deleted_at IS NOT NULL");
+    $stmt->execute([':id' => (int)$id]);
+
+    AuditLog::write('restore', $type, (int)$id, 'Restauration depuis la corbeille');
+
+    set_flash('success', "Élément restauré.");
+    Flight::redirect('/corbeille');
+});
+
 Flight::map('notFound', function () {
     Flight::response()->status(404);
     Flight::render('404.php', ['title' => 'Page introuvable']);
