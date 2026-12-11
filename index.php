@@ -12,6 +12,7 @@ require __DIR__ . '/app/Env.php';
 Env::load(__DIR__ . '/.env');
 require __DIR__ . '/app/Mailer.php';
 require __DIR__ . '/app/TokenHelpers.php';
+require __DIR__ . '/app/AuditLog.php';
 
 session_start();
 
@@ -448,6 +449,9 @@ Flight::route('POST /mot-de-passe/oublie', function () {
             $body .= "Si vous n'etes pas a l'origine de cette demande, ignorez cet email.";
 
             Mailer::send($email, 'Reinitialisation de votre mot de passe', $body);
+
+            // Journal (Andhy etape 3) : on note la demande sans enregistrer le jeton.
+            AuditLog::write('password_reset_requested', 'user', (int) $user['id'], 'Demande de reinitialisation');
         }
     }
 
@@ -698,7 +702,73 @@ Flight::route('GET /gestion', function () {
 
 Flight::route('GET /admin', function () {
     require_role(['admin']);
-    echo '<h1>Espace administration</h1><p>Page reservee a l\'administrateur.</p><p><a href="/">Accueil</a></p>';
+    echo '<h1>Espace administration</h1><p>Page reservee a l\'administrateur.</p><p><a href="/admin/journal">Journal des actions</a></p><p><a href="/">Accueil</a></p>';
+});
+
+// Andhy - Niveau 3 Etape 3 : journal des actions sensibles (admin seulement).
+Flight::route('GET /admin/journal', function () {
+    require_role(['admin']); // 403 si non admin (gere par require_role).
+    $pdo = Database::getConnection();
+
+    $action = trim((string) ($_GET['action'] ?? ''));
+    $userId = trim((string) ($_GET['utilisateur'] ?? ''));
+    $date = trim((string) ($_GET['date'] ?? ''));
+    $page = max(1, (int) ($_GET['page'] ?? 1));
+    $perPage = 20;
+
+    $where = ['1=1'];
+    $params = [];
+
+    if ($action !== '') {
+        $where[] = 'a.action = :action';
+        $params[':action'] = $action;
+    }
+    if ($userId !== '' && ctype_digit($userId)) {
+        $where[] = 'a.user_id = :uid';
+        $params[':uid'] = (int) $userId;
+    }
+    if ($date !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+        $where[] = 'date(a.created_at) = :date';
+        $params[':date'] = $date;
+    }
+
+    $whereSql = implode(' AND ', $where);
+
+    $countStmt = $pdo->prepare("SELECT COUNT(*) FROM audit_log a WHERE $whereSql");
+    $countStmt->execute($params);
+    $total = (int) $countStmt->fetchColumn();
+    $totalPages = max(1, (int) ceil($total / $perPage));
+    if ($page > $totalPages) {
+        $page = $totalPages;
+    }
+    $offset = ($page - 1) * $perPage;
+
+    $sql = "SELECT a.id, a.user_id, a.action, a.entity, a.entity_id, a.details, a.ip, a.created_at, u.name AS user_name
+            FROM audit_log a
+            LEFT JOIN user u ON u.id = a.user_id
+            WHERE $whereSql
+            ORDER BY a.created_at DESC, a.id DESC
+            LIMIT :limit OFFSET :offset";
+    $stmt = $pdo->prepare($sql);
+    foreach ($params as $key => $value) {
+        $stmt->bindValue($key, $value);
+    }
+    $stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
+    $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+    $stmt->execute();
+    $logs = $stmt->fetchAll();
+
+    $actions = $pdo->query("SELECT DISTINCT action FROM audit_log ORDER BY action ASC")->fetchAll(PDO::FETCH_COLUMN);
+
+    Flight::render('admin_journal.php', [
+        'title' => 'Journal des actions',
+        'logs' => $logs,
+        'actions' => $actions,
+        'filters' => ['action' => $action, 'utilisateur' => $userId, 'date' => $date],
+        'page' => $page,
+        'totalPages' => $totalPages,
+        'total' => $total
+    ]);
 });
 
 // =============================
@@ -1160,6 +1230,8 @@ Flight::route('POST /profil', function () {
     $body .= "Si vous n'etes pas a l'origine de cette demande, ignorez cet email.";
     Mailer::send($email, 'Confirmez votre nouvelle adresse email', $body);
 
+    AuditLog::write('email_change_requested', 'user', $userId, 'Demande de changement d\'adresse');
+
     set_flash('success', "Nom mis a jour. Un email de confirmation a ete envoye a la nouvelle adresse.");
     Flight::redirect('/profil');
 });
@@ -1209,6 +1281,8 @@ Flight::route('GET /profil/email/confirmer', function () {
     invalidate_user_tokens($pdo, $userId, 'email_change');
 
     $_SESSION['user']['email'] = $row['pending_email'];
+
+    AuditLog::write('email_change_confirmed', 'user', $userId, 'Adresse email confirmee');
 
     set_flash('success', "Adresse email confirmee et mise a jour.");
     Flight::redirect('/profil');

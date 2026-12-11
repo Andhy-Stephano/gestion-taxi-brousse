@@ -9,6 +9,7 @@ DROP TABLE IF EXISTS orders;
 DROP TABLE IF EXISTS product;
 DROP TABLE IF EXISTS category;
 DROP TABLE IF EXISTS customer;
+DROP TABLE IF EXISTS audit_log;
 DROP TABLE IF EXISTS user_token;
 DROP TABLE IF EXISTS user;
 
@@ -39,6 +40,23 @@ CREATE TABLE user_token (
 
 CREATE INDEX idx_user_token_hash ON user_token(token_hash);
 CREATE INDEX idx_user_token_user_type ON user_token(user_id, type);
+
+-- Journal des actions sensibles (admin). user_id peut etre NULL (ex: action avant connexion).
+CREATE TABLE audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NULL,
+    action TEXT NOT NULL,
+    entity TEXT NULL,
+    entity_id INTEGER NULL,
+    details TEXT NULL,
+    ip TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES user(id)
+);
+
+CREATE INDEX idx_audit_action ON audit_log(action);
+CREATE INDEX idx_audit_user ON audit_log(user_id);
+CREATE INDEX idx_audit_created ON audit_log(created_at);
 
 -- Table des passagers.
 CREATE TABLE customer (

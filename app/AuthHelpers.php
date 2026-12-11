@@ -36,7 +36,8 @@ function require_role(array $allowedRoles): void
     // in_array vérifie si le rôle est dans la liste autorisée.
     // Le 3e paramètre true active la comparaison stricte.
     if (!in_array($role, $allowedRoles, true)) {
-        Flight::response()->status(403); // 403 = interdit
+        http_response_code(403); // 403 = interdit
+        Flight::response()->status(403);
         Flight::render('403.php', ['title' => 'Accès refusé']);
         exit;
     }
