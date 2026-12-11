@@ -166,10 +166,10 @@ Une ligne par usage significatif (génération de code, correction d'erreur, exp
 
 | Étape | Outil utilisé | Demande faite (résumée) | Vérification effectuée | Modifications apportées au résultat |
 |---|---|---|---|---|
-| N3-Étape 1 (Midera) | OpenCode (modèle affiché dans l'outil) | Aide pour reset mot de passe, jeton usage unique, limite 3/15 min | Vérification des cas jeton invalide/expiré/utilisé et des messages | Ajout des contrôles serveur, messages génériques, hash SHA-256 |
-| N3-Étape 2 (Midera) | OpenCode (modèle affiché dans l'outil) | Aide pour vérification e-mail et blocage avant vérification | Vérification du flux inscription/lien/renvoi et des routes protégées | Ajout `require_verified_email()` centralisé |
-| N3-Étape 3 (Midera) | OpenCode (modèle affiché dans l'outil) | Aide pour brancher AuditLog sur actions sensibles | Vérification qu'aucun mot de passe/jeton n'est logué | Journalisation connexion échouée sans valeur saisie |
-| N3-Étape 4 (Midera) | OpenCode (modèle affiché dans l'outil) | Aide pour transitions statut + historique en transaction | Vérification des transitions refusées et transaction SQL | Tableau PHP unique pour transitions autorisées |
+| N3-Étape 1 (Midera) | Deepseek (modèle affiché dans l'outil) | Aide pour reset mot de passe, jeton usage unique, limite 3/15 min | Vérification des cas jeton invalide/expiré/utilisé et des messages | Ajout des contrôles serveur, messages génériques, hash SHA-256 |
+| N3-Étape 2 (Midera) | Deepseek (modèle affiché dans l'outil) | Aide pour vérification e-mail et blocage avant vérification | Vérification du flux inscription/lien/renvoi et des routes protégées | Ajout `require_verified_email()` centralisé |
+| N3-Étape 3 (Midera) | Deepseek | Aide pour brancher AuditLog sur actions sensibles | Vérification qu'aucun mot de passe/jeton n'est logué | Journalisation connexion échouée sans valeur saisie |
+| N3-Étape 4 (Midera) | Deepseek | Aide pour transitions statut + historique en transaction | Vérification des transitions refusées et transaction SQL | Tableau PHP unique pour transitions autorisées |
 
 **Un exemple où la réponse de l'IA était fausse ou inadaptée, et la façon de le repérer :**
 
