@@ -1,6 +1,7 @@
 <?php
 $title = $title ?? 'Corbeille';
 require __DIR__ . '/partials/header.php';
+$isAdmin = (($_SESSION['user']['role'] ?? '') === 'admin');
 ?>
 <div class="page-head">
     <div>
@@ -36,6 +37,14 @@ require __DIR__ . '/partials/header.php';
                         <input type="hidden" name="id" value="<?= htmlspecialchars((string)$c['id']) ?>">
                         <button class="btn" type="submit">Restaurer</button>
                     </form>
+                    <?php if ($isAdmin): ?>
+                        <form method="POST" action="/corbeille/supprimer-definitif" style="display:inline" onsubmit="return confirm('Supprimer definitivement ce passager ? Cette action est irreversible.');">
+                            <input type="hidden" name="form_token" value="<?= htmlspecialchars($formToken) ?>">
+                            <input type="hidden" name="type" value="customer">
+                            <input type="hidden" name="id" value="<?= htmlspecialchars((string)$c['id']) ?>">
+                            <button class="btn btn-danger" type="submit">Supprimer definitivement</button>
+                        </form>
+                    <?php endif; ?>
                 </td>
             </tr>
         <?php endforeach; ?>
@@ -63,6 +72,14 @@ require __DIR__ . '/partials/header.php';
                         <input type="hidden" name="id" value="<?= htmlspecialchars((string)$p['id']) ?>">
                         <button class="btn" type="submit">Restaurer</button>
                     </form>
+                    <?php if ($isAdmin): ?>
+                        <form method="POST" action="/corbeille/supprimer-definitif" style="display:inline" onsubmit="return confirm('Supprimer definitivement ce voyage ? Cette action est irreversible.');">
+                            <input type="hidden" name="form_token" value="<?= htmlspecialchars($formToken) ?>">
+                            <input type="hidden" name="type" value="product">
+                            <input type="hidden" name="id" value="<?= htmlspecialchars((string)$p['id']) ?>">
+                            <button class="btn btn-danger" type="submit">Supprimer definitivement</button>
+                        </form>
+                    <?php endif; ?>
                 </td>
             </tr>
         <?php endforeach; ?>
@@ -91,6 +108,14 @@ require __DIR__ . '/partials/header.php';
                         <input type="hidden" name="id" value="<?= htmlspecialchars((string)$o['id']) ?>">
                         <button class="btn" type="submit">Restaurer</button>
                     </form>
+                    <?php if ($isAdmin): ?>
+                        <form method="POST" action="/corbeille/supprimer-definitif" style="display:inline" onsubmit="return confirm('Supprimer definitivement cette reservation ? Cette action est irreversible.');">
+                            <input type="hidden" name="form_token" value="<?= htmlspecialchars($formToken) ?>">
+                            <input type="hidden" name="type" value="order">
+                            <input type="hidden" name="id" value="<?= htmlspecialchars((string)$o['id']) ?>">
+                            <button class="btn btn-danger" type="submit">Supprimer definitivement</button>
+                        </form>
+                    <?php endif; ?>
                 </td>
             </tr>
         <?php endforeach; ?>

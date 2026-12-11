@@ -1810,6 +1810,84 @@ Flight::route('POST /corbeille/restaurer', function () {
     Flight::redirect('/corbeille');
 });
 
+// Suppression definitive depuis la corbeille (administrateur seulement).
+Flight::route('POST /corbeille/supprimer-definitif', function () {
+    require_role(['admin']);
+    $pdo = Database::getConnection();
+
+    if (!check_form_token($_POST['form_token'] ?? '')) {
+        set_flash('error', "Action invalide ou session expiree. Merci de reessayer.");
+        Flight::redirect('/corbeille');
+        return;
+    }
+
+    $type = (string) ($_POST['type'] ?? '');
+    $id = (string) ($_POST['id'] ?? '');
+    $allowed = ['customer', 'product', 'order'];
+    if (!in_array($type, $allowed, true) || !ctype_digit($id)) {
+        set_flash('error', "Demande de suppression invalide.");
+        Flight::redirect('/corbeille');
+        return;
+    }
+    $id = (int) $id;
+
+    try {
+        $pdo->beginTransaction();
+
+        if ($type === 'customer') {
+            $check = $pdo->prepare("SELECT COUNT(*) FROM orders WHERE customer_id = :id");
+            $check->execute([':id' => $id]);
+            if ((int) $check->fetchColumn() > 0) {
+                $pdo->rollBack();
+                set_flash('error', "Suppression definitive impossible : ce passager a encore des reservations liees.");
+                Flight::redirect('/corbeille');
+                return;
+            }
+            $stmt = $pdo->prepare("DELETE FROM customer WHERE id = :id AND deleted_at IS NOT NULL");
+            $stmt->execute([':id' => $id]);
+            $action = 'customer_hard_delete';
+        } elseif ($type === 'product') {
+            $check = $pdo->prepare("SELECT COUNT(*) FROM order_line WHERE product_id = :id");
+            $check->execute([':id' => $id]);
+            if ((int) $check->fetchColumn() > 0) {
+                $pdo->rollBack();
+                set_flash('error', "Suppression definitive impossible : ce voyage est utilise dans des reservations.");
+                Flight::redirect('/corbeille');
+                return;
+            }
+            $stmt = $pdo->prepare("DELETE FROM product WHERE id = :id AND deleted_at IS NOT NULL");
+            $stmt->execute([':id' => $id]);
+            $action = 'product_hard_delete';
+        } else {
+            // Une reservation supprimee logiquement : on efface ses lignes puis la commande.
+            $del = $pdo->prepare("DELETE FROM order_line WHERE order_id = :id");
+            $del->execute([':id' => $id]);
+            $stmt = $pdo->prepare("DELETE FROM orders WHERE id = :id AND deleted_at IS NOT NULL");
+            $stmt->execute([':id' => $id]);
+            $action = 'order_hard_delete';
+        }
+
+        if ($stmt->rowCount() === 0) {
+            $pdo->rollBack();
+            set_flash('error', "Element introuvable dans la corbeille.");
+            Flight::redirect('/corbeille');
+            return;
+        }
+
+        AuditLog::write($action, $type, $id, 'Suppression definitive depuis la corbeille');
+        $pdo->commit();
+
+        set_flash('success', "Element supprime definitivement.");
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        set_flash('error', "Une erreur est survenue. La suppression n'a pas ete effectuee.");
+    }
+
+    Flight::redirect('/corbeille');
+});
+
 Flight::map('notFound', function () {
     Flight::response()->status(404);
     Flight::render('404.php', ['title' => 'Page introuvable']);
