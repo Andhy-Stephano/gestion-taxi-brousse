@@ -1,11 +1,11 @@
 ﻿-- Seed compatible avec database/schema.sql
 PRAGMA foreign_keys = ON;
 
-INSERT INTO user (name, email, password_hash, role) VALUES
-('Solo Admin', 'admin@taxi.mg', '$2y$10$00qNyxlSL99ddOPvhXWqGeR4rAi1uMGHmCIRsHtZkaupaVBaa.N7m', 'admin'),
-('Hery Manager', 'manager@taxi.mg', '$2y$10$3KdWpuIdrrKxAFVSoNqUiOJanR.Zm5SupRljDgM1vuYikhIMNIcWa', 'manager'),
-('Miora Guichet', 'guichet1@taxi.mg', '$2y$10$0OCwSF33VqSPYJZ89u.4g.mIq6fb/hPH/dpHYMESyEDkg3DHZrw6e', 'user'),
-('Tiana Guichet', 'guichet2@taxi.mg', '$2y$10$qdzY3PWaRwCKBlfJ7VbUN.kOT9Tyaz.a6Nz.mRNoYkFG/d8TwofT6', 'user');
+INSERT INTO user (name, email, password_hash, role, email_verified_at) VALUES
+('Solo Admin', 'admin@taxi.mg', '$2y$10$00qNyxlSL99ddOPvhXWqGeR4rAi1uMGHmCIRsHtZkaupaVBaa.N7m', 'admin', '2026-12-01 00:00:00'),
+('Hery Manager', 'manager@taxi.mg', '$2y$10$3KdWpuIdrrKxAFVSoNqUiOJanR.Zm5SupRljDgM1vuYikhIMNIcWa', 'manager', '2026-12-01 00:00:00'),
+('Miora Guichet', 'guichet1@taxi.mg', '$2y$10$0OCwSF33VqSPYJZ89u.4g.mIq6fb/hPH/dpHYMESyEDkg3DHZrw6e', 'user', '2026-12-01 00:00:00'),
+('Tiana Guichet', 'guichet2@taxi.mg', '$2y$10$qdzY3PWaRwCKBlfJ7VbUN.kOT9Tyaz.a6Nz.mRNoYkFG/d8TwofT6', 'user', '2026-12-01 00:00:00');
 
 INSERT INTO customer (first_name, last_name, phone, email) VALUES
 ('Ravo', 'Rakoto', '0341200001', 'ravo.rakoto@example.com'),

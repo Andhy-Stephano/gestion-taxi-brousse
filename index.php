@@ -8,6 +8,11 @@ require __DIR__ . '/app/ProductHelpers.php';
 require __DIR__ . '/app/AuthHelpers.php';
 require __DIR__ . '/app/Flash.php';
 require __DIR__ . '/app/Logger.php';
+require __DIR__ . '/app/Mailer.php';
+require __DIR__ . '/app/TokenService.php';
+require __DIR__ . '/app/EmailVerificationGuard.php';
+require __DIR__ . '/app/OrderStatusService.php';
+require __DIR__ . '/app/AuditLog.php';
 
 session_start();
 
@@ -336,7 +341,22 @@ Flight::route('POST /inscription', function () {
         ':password_hash' => $hash
     ]);
 
-    set_flash('success', 'Compte cree avec succes. Vous pouvez vous connecter.');
+    // Étape 2 (Midera) : créer un jeton de vérification et envoyer le lien.
+    $newUserId = (int) $pdo->lastInsertId();
+    try {
+        $token = TokenService::create($pdo, $newUserId, 'verify', 60 * 24); // 24h
+        $link = Mailer::appUrl('/verification-email?token=' . urlencode($token));
+        $body = "Bonjour $name,\n\n";
+        $body .= "Merci pour votre inscription. Cliquez sur ce lien pour vérifier votre adresse e-mail :\n";
+        $body .= $link . "\n\n";
+        $body .= "Ce lien expire dans 24 heures et ne peut être utilisé qu'une seule fois.\n";
+        Mailer::send($email, 'Vérification de votre adresse e-mail', $body);
+    } catch (Throwable $e) {
+        app_log('Erreur envoi verification email: ' . $e->getMessage());
+        // On ne bloque pas l'inscription ; l'utilisateur pourra demander un renvoi.
+    }
+
+    set_flash('success', 'Compte créé. Vérifiez votre e-mail (voir var/mails.log en développement) puis connectez-vous.');
     Flight::redirect('/connexion');
 });
 
@@ -356,6 +376,11 @@ Flight::route('POST /connexion', function () {
     $user = $stmt->fetch();
 
     if (!$user || !password_verify($password, $user['password_hash'])) {
+        // Niveau 3 - Etape 3 (Midera) : journaliser la connexion échouée.
+        // IMPORTANT : on ne logue PAS l'e-mail saisi (l'utilisateur peut avoir tapé
+        // son mot de passe dans le champ e-mail par erreur). On enregistre juste le fait.
+        AuditLog::write('login_failed', 'user', $user['id'] ?? null, 'Echec authentification');
+
         Flight::render('login.php', [
             'title' => 'Connexion',
             'error' => "Email ou mot de passe incorrect."
@@ -371,6 +396,8 @@ Flight::route('POST /connexion', function () {
         'email' => $user['email'],
         'role' => $user['role']
     ];
+
+    AuditLog::write('login_success', 'user', (int)$user['id'], 'Connexion réussie');
 
     set_flash('success', 'Connexion reussie.');
     Flight::redirect('/passagers');
@@ -581,6 +608,9 @@ Flight::route('POST /passagers/@id:[0-9]+/supprimer', function ($id) {
                            WHERE id = :id AND deleted_at IS NULL");
     $stmt->execute([':id' => $id]);
 
+    // Niveau 3 - Etape 3 (Midera) : journaliser la suppression logique
+    AuditLog::write('customer_soft_delete', 'customer', (int)$id, 'Suppression logique du passager');
+
     set_flash('success', 'Passager supprime avec succes.');
     Flight::redirect('/passagers');
 });
@@ -677,6 +707,244 @@ Flight::route('GET /admin', function () {
 });
 
 // =============================
+// Niveau 3 - Etape 1 (Midera) : nouveau mot de passe + limite de demandes
+// =============================
+
+// Page demande de réinitialisation (Andhy étape 1 crée la page ; la limite 3/15 min est la partie Midera)
+Flight::route('GET /mot-de-passe-oublie', function () {
+    Flight::render('reset_password_request.php', [
+        'title' => 'Mot de passe oublié',
+        'message' => ''
+    ]);
+});
+
+Flight::route('POST /mot-de-passe-oublie', function () {
+    $pdo = Database::getConnection();
+    $email = trim($_POST['email'] ?? '');
+
+    // Message identique dans tous les cas (ne révèle pas si l'e-mail existe).
+    $genericMessage = "Si cette adresse existe, un lien de réinitialisation a été envoyé.";
+
+    if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        // Limite Midera : 3 demandes maximum par adresse et par 15 minutes.
+        $recent = TokenService::countRecentRequests($pdo, $email, 'reset', 15);
+        if ($recent < 3) {
+            $stmt = $pdo->prepare("SELECT id, name FROM user WHERE email = :email AND deleted_at IS NULL");
+            $stmt->execute([':email' => $email]);
+            $user = $stmt->fetch();
+
+            if ($user) {
+                try {
+                    $token = TokenService::create($pdo, (int)$user['id'], 'reset', 30); // 30 minutes
+                    $link = Mailer::appUrl('/reinitialiser-mot-de-passe?token=' . urlencode($token));
+                    $body = "Bonjour {$user['name']},\n\n";
+                    $body .= "Vous avez demandé la réinitialisation de votre mot de passe.\n";
+                    $body .= "Lien : $link\n\n";
+                    $body .= "Ce lien expire dans 30 minutes et ne peut être utilisé qu'une seule fois.\n";
+                    $body .= "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.\n";
+                    Mailer::send($email, 'Réinitialisation du mot de passe', $body);
+                } catch (Throwable $e) {
+                    app_log('Erreur reset password mail: ' . $e->getMessage());
+                }
+            }
+        }
+        // Si limite atteinte ou e-mail inconnu : on affiche quand même le même message.
+    }
+
+    Flight::render('reset_password_request.php', [
+        'title' => 'Mot de passe oublié',
+        'message' => $genericMessage
+    ]);
+});
+
+// Page de saisie du nouveau mot de passe (lien reçu par e-mail) - Midera
+Flight::route('GET /reinitialiser-mot-de-passe', function () {
+    $token = $_GET['token'] ?? '';
+    Flight::render('reset_password_form.php', [
+        'title' => 'Nouveau mot de passe',
+        'token' => $token,
+        'errors' => []
+    ]);
+});
+
+// Traitement nouveau mot de passe - Midera
+Flight::route('POST /reinitialiser-mot-de-passe', function () {
+    $pdo = Database::getConnection();
+    $token = $_POST['token'] ?? '';
+    $password = $_POST['password'] ?? '';
+    $passwordConfirm = $_POST['password_confirm'] ?? '';
+    $errors = [];
+
+    if (strlen($password) < 6) {
+        $errors[] = "Le mot de passe doit contenir au moins 6 caractères.";
+    }
+    if ($password !== $passwordConfirm) {
+        $errors[] = "Les mots de passe ne correspondent pas.";
+    }
+
+    // Vérifier le jeton (inconnu / expiré / déjà utilisé => refusé)
+    $tokenRow = null;
+    if (empty($errors)) {
+        $tokenRow = TokenService::findValid($pdo, $token, 'reset');
+        if (!$tokenRow) {
+            $errors[] = "Ce lien est invalide, expiré ou déjà utilisé. Faites une nouvelle demande.";
+        }
+    }
+
+    if (!empty($errors)) {
+        Flight::render('reset_password_form.php', [
+            'title' => 'Nouveau mot de passe',
+            'token' => $token,
+            'errors' => $errors
+        ]);
+        return;
+    }
+
+    // Succès : mettre à jour le mot de passe puis marquer le jeton utilisé.
+    // Le jeton ne doit servir qu'une seule fois.
+    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+    $stmt = $pdo->prepare("UPDATE user SET password_hash = :password_hash WHERE id = :id");
+    $stmt->execute([
+        ':password_hash' => $passwordHash,
+        ':id' => $tokenRow['user_id']
+    ]);
+
+    TokenService::markUsed($pdo, (int)$tokenRow['id']);
+
+    set_flash('success', 'Mot de passe modifié. Vous pouvez vous connecter.');
+    Flight::redirect('/connexion');
+});
+
+// =============================
+// Niveau 3 - Etape 2 (Midera) : vérification e-mail
+// =============================
+
+// Validation du lien de vérification
+Flight::route('GET /verification-email', function () {
+    $pdo = Database::getConnection();
+    $token = $_GET['token'] ?? '';
+
+    $tokenRow = TokenService::findValid($pdo, $token, 'verify');
+    if (!$tokenRow) {
+        set_flash('error', "Lien de vérification invalide, expiré ou déjà utilisé.");
+        Flight::redirect('/connexion');
+        return;
+    }
+
+    // Marquer l'e-mail comme vérifié + marquer le jeton utilisé
+    $stmt = $pdo->prepare("UPDATE user SET email_verified_at = :verified_at WHERE id = :id AND email_verified_at IS NULL");
+    $stmt->execute([
+        ':verified_at' => date('Y-m-d H:i:s'),
+        ':id' => $tokenRow['user_id']
+    ]);
+    TokenService::markUsed($pdo, (int)$tokenRow['id']);
+
+    set_flash('success', 'Adresse e-mail vérifiée. Vous pouvez utiliser toutes les fonctions.');
+    Flight::redirect('/connexion');
+});
+
+// Page de renvoi du lien
+Flight::route('GET /verification-email/renvoyer', function () {
+    Flight::render('resend_verification.php', [
+        'title' => 'Renvoyer la vérification',
+        'message' => '',
+        'old' => ['email' => '']
+    ]);
+});
+
+Flight::route('POST /verification-email/renvoyer', function () {
+    $pdo = Database::getConnection();
+    $email = trim($_POST['email'] ?? '');
+    $message = "Si un compte correspond à cette adresse, un lien de vérification a été envoyé.";
+
+    if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $stmt = $pdo->prepare("SELECT id, name, email_verified_at FROM user WHERE email = :email AND deleted_at IS NULL");
+        $stmt->execute([':email' => $email]);
+        $user = $stmt->fetch();
+
+        if ($user && empty($user['email_verified_at'])) {
+            try {
+                $token = TokenService::create($pdo, (int)$user['id'], 'verify', 60 * 24);
+                $link = Mailer::appUrl('/verification-email?token=' . urlencode($token));
+                $body = "Bonjour {$user['name']},\n\nVoici votre lien de vérification :\n$link\n\nCe lien expire dans 24 heures.\n";
+                Mailer::send($email, 'Vérification de votre adresse e-mail', $body);
+            } catch (Throwable $e) {
+                app_log('Erreur renvoi verification: ' . $e->getMessage());
+            }
+        }
+    }
+
+    Flight::render('resend_verification.php', [
+        'title' => 'Renvoyer la vérification',
+        'message' => $message,
+        'old' => ['email' => $email]
+    ]);
+});
+
+// =============================
+// Niveau 3 - Etape 4 (Midera) : changement de statut + historique (transaction)
+// =============================
+Flight::route('POST /reservations/@id:[0-9]+/statut', function ($id) {
+    require_role(['user', 'manager', 'admin']);
+    // Etape 2 (Midera) : un utilisateur non vérifié ne peut pas modifier une réservation.
+    require_verified_email();
+
+    $pdo = Database::getConnection();
+    $newStatus = trim($_POST['status'] ?? '');
+    $user = $_SESSION['user'] ?? null;
+
+    try {
+        // Le contrôle de transition + mise à jour + historique se fait dans UNE transaction.
+        OrderStatusService::changeStatus($pdo, (int)$id, $newStatus, $user);
+        AuditLog::write('order_status_changed', 'order', (int)$id, 'Nouveau statut: ' . $newStatus);
+        set_flash('success', 'Statut de la réservation mis à jour.');
+    } catch (Throwable $e) {
+        app_log('Status change error: ' . $e->getMessage());
+        set_flash('error', $e->getMessage());
+    }
+
+    // Retour à la page détail si elle existe, sinon accueil.
+    $back = $_POST['back'] ?? '/gestion';
+    Flight::redirect($back);
+});
+
+// =============================
+// Niveau 3 - Etape 3 (Midera) : changement de rôle (journalisé)
+// =============================
+Flight::route('POST /admin/utilisateurs/@id:[0-9]+/role', function ($id) {
+    require_role(['admin']);
+    $pdo = Database::getConnection();
+    $newRole = $_POST['role'] ?? '';
+    $allowed = ['user', 'manager', 'admin'];
+
+    if (!in_array($newRole, $allowed, true)) {
+        set_flash('error', 'Rôle invalide.');
+        Flight::redirect('/admin/journal');
+        return;
+    }
+
+    $stmt = $pdo->prepare("SELECT id, role FROM user WHERE id = :id AND deleted_at IS NULL");
+    $stmt->execute([':id' => $id]);
+    $target = $stmt->fetch();
+    if (!$target) {
+        set_flash('error', 'Utilisateur introuvable.');
+        Flight::redirect('/admin/journal');
+        return;
+    }
+
+    $oldRole = $target['role'];
+    if ($oldRole !== $newRole) {
+        $upd = $pdo->prepare("UPDATE user SET role = :role WHERE id = :id");
+        $upd->execute([':role' => $newRole, ':id' => $id]);
+        // Journal : ne jamais mettre de mot de passe / jeton ; on logue seulement l'action.
+        AuditLog::write('role_changed', 'user', (int)$id, "Role: $oldRole -> $newRole");
+    }
+
+    set_flash('success', 'Rôle mis à jour.');
+    Flight::redirect('/admin/journal');
+});
+
+// =============================
 // Midera - Etape 5 : suppression définitive (admin) + règle données liées
 // =============================
 
@@ -722,6 +990,10 @@ Flight::route('POST /passagers/@id:[0-9]+/supprimer-definitif', function ($id) {
     try {
         $stmt = $pdo->prepare("DELETE FROM customer WHERE id = :id");
         $stmt->execute([':id' => $id]);
+
+        // Niveau 3 - Etape 3 (Midera) : journaliser la suppression définitive
+        AuditLog::write('customer_hard_delete', 'customer', (int)$id, 'Suppression définitive du passager');
+
         set_flash('success', 'Passager supprimé définitivement.');
         Flight::redirect('/passagers');
     } catch (PDOException $e) {
@@ -775,6 +1047,10 @@ Flight::route('POST /voyages/@id:[0-9]+/supprimer-definitif', function ($id) {
     try {
         $stmt = $pdo->prepare("DELETE FROM product WHERE id = :id");
         $stmt->execute([':id' => $id]);
+
+        // Niveau 3 - Etape 3 (Midera) : journaliser la suppression définitive
+        AuditLog::write('product_hard_delete', 'product', (int)$id, 'Suppression définitive du voyage');
+
         set_flash('success', 'Voyage supprimé définitivement.');
         Flight::redirect('/voyages');
     } catch (PDOException $e) {

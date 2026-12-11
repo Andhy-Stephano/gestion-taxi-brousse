@@ -3,3 +3,7 @@ vendor/
 .env
 *.pdf
 database/*.sqlite
+
+var/
+.env
+
