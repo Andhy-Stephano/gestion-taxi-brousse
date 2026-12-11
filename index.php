@@ -13,6 +13,8 @@ Env::load(__DIR__ . '/.env');
 require __DIR__ . '/app/Mailer.php';
 require __DIR__ . '/app/TokenHelpers.php';
 require __DIR__ . '/app/AuditLog.php';
+require __DIR__ . '/app/EmailVerificationGuard.php';
+require __DIR__ . '/app/OrderStatusService.php';
 
 session_start();
 
@@ -369,7 +371,20 @@ Flight::route('POST /inscription', function () {
         ':password_hash' => $hash
     ]);
 
-    set_flash('success', 'Compte cree avec succes. Vous pouvez vous connecter.');
+    // Niveau 3 - Etape 2 : envoyer un lien de verification de l'adresse email.
+    $userId = (int) $pdo->lastInsertId();
+    $raw = create_user_token($pdo, $userId, 'verify', 1440); // 24 heures
+    $baseUrl = rtrim((string) env('APP_URL', 'http://localhost:8000'), '/');
+    $link = $baseUrl . '/verification-email?token=' . urlencode($raw);
+    $body = "Bonjour " . $name . ",\n\n";
+    $body .= "Confirmez votre adresse email en ouvrant ce lien (valable 24 heures) :\n";
+    $body .= $link . "\n\n";
+    $body .= "Sans confirmation, vous pourrez vous connecter mais pas creer de reservation.";
+    Mailer::send($email, 'Verifiez votre adresse email', $body);
+
+    AuditLog::write('register', 'user', $userId, 'Inscription avec email a verifier');
+
+    set_flash('success', 'Compte cree avec succes. Verifiez votre email avant de reserver.');
     Flight::redirect('/connexion');
 });
 
@@ -389,6 +404,9 @@ Flight::route('POST /connexion', function () {
     $user = $stmt->fetch();
 
     if (!$user || !password_verify($password, $user['password_hash'])) {
+        // On ne journalise NI l'email saisi NI le mot de passe (l'utilisateur peut
+        // avoir tape son mot de passe dans le champ email par erreur).
+        AuditLog::write('login_failed', 'user', null, 'Tentative de connexion echouee');
         Flight::render('login.php', [
             'title' => 'Connexion',
             'error' => "Email ou mot de passe incorrect."
@@ -405,9 +423,10 @@ Flight::route('POST /connexion', function () {
         'role' => $user['role']
     ];
 
+    AuditLog::write('login_success', 'user', (int) $user['id'], 'Connexion reussie');
+
     set_flash('success', 'Connexion reussie.');
-    Flight::redirect('/passagers');
-});
+    Flight::redirect('/passagers');});
 
 // =============================
 // Andhy - Niveau 3 Etape 1 : mot de passe oublie
@@ -436,28 +455,166 @@ Flight::route('POST /mot-de-passe/oublie', function () {
         $user = $stmt->fetch();
 
         if ($user) {
-            // Jeton de type "reset", valable 60 minutes (OWASP : 15 min a 1 heure).
-            $raw = create_user_token($pdo, (int) $user['id'], 'reset', 60);
+            // Limite : 3 demandes maximum par compte et par 15 minutes.
+            $rl = $pdo->prepare(
+                "SELECT COUNT(*) FROM user_token
+                 WHERE user_id = :id AND type = 'reset' AND created_at > datetime('now', '-15 minutes')"
+            );
+            $rl->execute([':id' => (int) $user['id']]);
+            $recent = (int) $rl->fetchColumn();
 
-            // Lien a ouvrir : la page de saisie du nouveau mot de passe (partie Midera).
-            $baseUrl = rtrim((string) env('APP_URL', 'http://localhost:8000'), '/');
-            $link = $baseUrl . '/mot-de-passe/reinitialiser?token=' . urlencode($raw);
+            if ($recent < 3) {
+                // Jeton de type "reset", valable 60 minutes (OWASP : 15 min a 1 heure).
+                $raw = create_user_token($pdo, (int) $user['id'], 'reset', 60);
 
-            $body = "Bonjour,\n\n";
-            $body .= "Pour reinitialiser votre mot de passe, ouvrez ce lien (valable 60 minutes) :\n";
-            $body .= $link . "\n\n";
-            $body .= "Si vous n'etes pas a l'origine de cette demande, ignorez cet email.";
+                // Lien a ouvrir : la page de saisie du nouveau mot de passe.
+                $baseUrl = rtrim((string) env('APP_URL', 'http://localhost:8000'), '/');
+                $link = $baseUrl . '/mot-de-passe/reinitialiser?token=' . urlencode($raw);
 
-            Mailer::send($email, 'Reinitialisation de votre mot de passe', $body);
+                $body = "Bonjour,\n\n";
+                $body .= "Pour reinitialiser votre mot de passe, ouvrez ce lien (valable 60 minutes) :\n";
+                $body .= $link . "\n\n";
+                $body .= "Si vous n'etes pas a l'origine de cette demande, ignorez cet email.";
 
-            // Journal (Andhy etape 3) : on note la demande sans enregistrer le jeton.
-            AuditLog::write('password_reset_requested', 'user', (int) $user['id'], 'Demande de reinitialisation');
+                Mailer::send($email, 'Reinitialisation de votre mot de passe', $body);
+
+                // Journal (Andhy etape 3) : on note la demande sans enregistrer le jeton.
+                AuditLog::write('password_reset_requested', 'user', (int) $user['id'], 'Demande de reinitialisation');
+            }
         }
     }
 
-    // Message identique dans tous les cas (pas d'indice sur l'existence du compte).
+    // Message identique dans tous les cas (pas d'indice sur l'existence du compte,
+    // ni sur le fait que la limite de demandes a ete atteinte).
     set_flash('success', 'Si cette adresse existe, un email a ete envoye.');
     Flight::redirect('/mot-de-passe/oublie');
+});
+
+// Page de saisie du nouveau mot de passe (lien recu par email).
+Flight::route('GET /mot-de-passe/reinitialiser', function () {
+    $raw = (string) ($_GET['token'] ?? '');
+    $pdo = Database::getConnection();
+    $token = ($raw !== '') ? find_user_token($pdo, $raw, 'reset') : null;
+
+    if (!$token) {
+        set_flash('error', "Lien invalide, expire ou deja utilise.");
+        Flight::redirect('/mot-de-passe/oublie');
+        return;
+    }
+
+    Flight::render('reset_password_form.php', [
+        'title' => 'Nouveau mot de passe',
+        'token' => $raw
+    ]);
+});
+
+// Traitement : nouveau mot de passe (usage unique).
+Flight::route('POST /mot-de-passe/reinitialiser', function () {
+    $pdo = Database::getConnection();
+    $raw = (string) ($_POST['token'] ?? '');
+    $password = (string) ($_POST['password'] ?? '');
+    $confirm = (string) ($_POST['password_confirm'] ?? '');
+
+    $token = ($raw !== '') ? find_user_token($pdo, $raw, 'reset') : null;
+    $errors = [];
+
+    // Jeton expire, inconnu ou deja utilise : meme refus clair.
+    if (!$token) {
+        $errors[] = "Lien invalide, expire ou deja utilise.";
+    }
+    if (strlen($password) < 6) {
+        $errors[] = "Le mot de passe doit contenir au moins 6 caracteres.";
+    }
+    if ($password !== $confirm) {
+        $errors[] = "La confirmation ne correspond pas.";
+    }
+
+    if (!empty($errors)) {
+        Flight::render('reset_password_form.php', [
+            'title' => 'Nouveau mot de passe',
+            'token' => $raw,
+            'errors' => $errors
+        ]);
+        return;
+    }
+
+    $hash = password_hash($password, PASSWORD_DEFAULT);
+    $upd = $pdo->prepare("UPDATE user SET password_hash = :hash WHERE id = :id AND deleted_at IS NULL");
+    $upd->execute([':hash' => $hash, ':id' => (int) $token['user_id']]);
+
+    // Usage unique : le jeton est marque utilise dans tous les cas.
+    consume_user_token($pdo, (int) $token['id']);
+    invalidate_user_tokens($pdo, (int) $token['user_id'], 'reset');
+
+    AuditLog::write('password_reset_done', 'user', (int) $token['user_id'], 'Mot de passe reinitialise');
+
+    set_flash('success', 'Mot de passe reinitialise. Vous pouvez vous connecter.');
+    Flight::redirect('/connexion');
+});
+
+// =============================
+// Niveau 3 - Etape 2 : verification de l'adresse email
+// =============================
+
+// Clic sur le lien recu par email.
+Flight::route('GET /verification-email', function () {
+    $raw = (string) ($_GET['token'] ?? '');
+    $pdo = Database::getConnection();
+    $token = ($raw !== '') ? find_user_token($pdo, $raw, 'verify') : null;
+
+    if (!$token) {
+        set_flash('error', "Lien de verification invalide, expire ou deja utilise.");
+        Flight::redirect('/verification-email/renvoyer');
+        return;
+    }
+
+    $upd = $pdo->prepare("UPDATE user SET email_verified_at = CURRENT_TIMESTAMP WHERE id = :id");
+    $upd->execute([':id' => (int) $token['user_id']]);
+    consume_user_token($pdo, (int) $token['id']);
+    invalidate_user_tokens($pdo, (int) $token['user_id'], 'verify');
+
+    AuditLog::write('email_verified', 'user', (int) $token['user_id'], 'Adresse email verifiee');
+
+    set_flash('success', 'Adresse email verifiee. Vous pouvez maintenant reserver.');
+    Flight::redirect(is_logged_in() ? '/profil' : '/connexion');
+});
+
+// Page de renvoi du lien.
+Flight::route('GET /verification-email/renvoyer', function () {
+    Flight::render('resend_verification.php', [
+        'title' => 'Renvoyer la verification',
+        'old' => []
+    ]);
+});
+
+// Traitement du renvoi (message neutre, que le compte existe ou non).
+Flight::route('POST /verification-email/renvoyer', function () {
+    $pdo = Database::getConnection();
+    $email = trim((string) ($_POST['email'] ?? ''));
+
+    if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $stmt = $pdo->prepare("SELECT id, name, email_verified_at FROM user WHERE email = :email AND deleted_at IS NULL");
+        $stmt->execute([':email' => $email]);
+        $user = $stmt->fetch();
+
+        if ($user && empty($user['email_verified_at'])) {
+            invalidate_user_tokens($pdo, (int) $user['id'], 'verify');
+            $raw = create_user_token($pdo, (int) $user['id'], 'verify', 1440);
+            $baseUrl = rtrim((string) env('APP_URL', 'http://localhost:8000'), '/');
+            $link = $baseUrl . '/verification-email?token=' . urlencode($raw);
+
+            $body = "Bonjour,\n\n";
+            $body .= "Voici un nouveau lien pour verifier votre adresse email (valable 24 heures) :\n";
+            $body .= $link . "\n\n";
+            $body .= "Si vous n'etes pas a l'origine de cette demande, ignorez cet email.";
+            Mailer::send($email, 'Verifiez votre adresse email', $body);
+
+            AuditLog::write('verification_resend', 'user', (int) $user['id'], 'Renvoi du lien de verification');
+        }
+    }
+
+    set_flash('success', "Si un compte non verifie existe pour cette adresse, un email a ete envoye.");
+    Flight::redirect('/verification-email/renvoyer');
 });
 
 // =============================
@@ -665,6 +822,8 @@ Flight::route('POST /passagers/@id:[0-9]+/supprimer', function ($id) {
                            WHERE id = :id AND deleted_at IS NULL");
     $stmt->execute([':id' => $id]);
 
+    AuditLog::write('customer_soft_delete', 'customer', (int) $id, 'Suppression logique du passager');
+
     set_flash('success', 'Passager supprime avec succes.');
     Flight::redirect('/passagers');
 });
@@ -702,7 +861,7 @@ Flight::route('GET /gestion', function () {
 
 Flight::route('GET /admin', function () {
     require_role(['admin']);
-    echo '<h1>Espace administration</h1><p>Page reservee a l\'administrateur.</p><p><a href="/admin/journal">Journal des actions</a></p><p><a href="/">Accueil</a></p>';
+    echo '<h1>Espace administration</h1><p>Page reservee a l\'administrateur.</p><p><a href="/admin/journal">Journal des actions</a></p><p><a href="/admin/utilisateurs">Utilisateurs et roles</a></p><p><a href="/">Accueil</a></p>';
 });
 
 // Andhy - Niveau 3 Etape 3 : journal des actions sensibles (admin seulement).
@@ -808,6 +967,8 @@ Flight::route('POST /voyages/@id:[0-9]+/supprimer', function ($id) {
     $stmt = $pdo->prepare("UPDATE product SET deleted_at = CURRENT_TIMESTAMP WHERE id = :id AND deleted_at IS NULL");
     $stmt->execute([':id' => $id]);
 
+    AuditLog::write('product_soft_delete', 'product', (int) $id, 'Suppression logique du voyage');
+
     set_flash('success', 'Voyage supprime (suppression logique).');
     Flight::redirect('/voyages');
 });
@@ -891,6 +1052,7 @@ Flight::route('GET /reservations/nouveau', function () {
 // Traitement creation reservation : prix copie + total recalcule en PHP dans une transaction.
 Flight::route('POST /reservations', function () {
     require_role(['user', 'manager', 'admin']);
+    require_verified_email();
     $pdo = Database::getConnection();
     $data = reservation_form_data($pdo);
 
@@ -1038,7 +1200,7 @@ Flight::route('GET /reservations/@id:[0-9]+', function ($id) {
     require_role(['user', 'manager', 'admin']);
     $pdo = Database::getConnection();
 
-    $stmt = $pdo->prepare("SELECT o.id, o.order_date, o.status, o.total,
+    $stmt = $pdo->prepare("SELECT o.id, o.user_id, o.order_date, o.status, o.total,
                                   c.first_name, c.last_name, c.phone, c.email
                            FROM orders o
                            JOIN customer c ON c.id = o.customer_id
@@ -1080,8 +1242,34 @@ Flight::route('GET /reservations/@id:[0-9]+', function ($id) {
         'title' => 'Reservation',
         'order' => $order,
         'lines' => $lines,
-        'history' => $history
+        'history' => $history,
+        'formToken' => create_form_token(),
+        'allowedStatuses' => OrderStatusService::allowedNextStatuses($order['status'], current_user(), $order)
     ]);
+});
+
+// Changement de statut d'une reservation : controle serveur + historique (transaction).
+Flight::route('POST /reservations/@id:[0-9]+/statut', function ($id) {
+    require_role(['user', 'manager', 'admin']);
+    $pdo = Database::getConnection();
+
+    if (!check_form_token($_POST['form_token'] ?? '')) {
+        set_flash('error', "Action invalide ou session expiree. Merci de reessayer.");
+        Flight::redirect('/reservations/' . $id);
+        return;
+    }
+
+    $newStatus = (string) ($_POST['status'] ?? '');
+
+    try {
+        OrderStatusService::changeStatus($pdo, (int) $id, $newStatus, current_user());
+        AuditLog::write('order_status_changed', 'order', (int) $id, 'Nouveau statut : ' . $newStatus);
+        set_flash('success', 'Statut de la reservation mis a jour.');
+    } catch (Throwable $e) {
+        set_flash('error', $e->getMessage());
+    }
+
+    Flight::redirect('/reservations/' . $id);
 });
 
 // =============================
@@ -1349,6 +1537,153 @@ Flight::route('POST /profil/mot-de-passe', function () {
 
     set_flash('success', 'Mot de passe modifie avec succes.');
     Flight::redirect('/profil');
+});
+
+// =============================
+// Niveau 3 - Etape 3 : suppressions definitives (admin) + gestion des roles
+// =============================
+
+Flight::route('GET /passagers/@id:[0-9]+/supprimer-definitif', function ($id) {
+    require_role(['admin']);
+    $pdo = Database::getConnection();
+    $stmt = $pdo->prepare("SELECT id, first_name, last_name FROM customer WHERE id = :id");
+    $stmt->execute([':id' => $id]);
+    $customer = $stmt->fetch();
+    if (!$customer) {
+        Flight::response()->status(404);
+        Flight::render('404.php', ['title' => 'Passager introuvable']);
+        return;
+    }
+    Flight::render('customers_hard_delete.php', [
+        'title' => 'Suppression definitive',
+        'customer' => $customer,
+        'formToken' => create_form_token()
+    ]);
+});
+
+Flight::route('POST /passagers/@id:[0-9]+/supprimer-definitif', function ($id) {
+    require_role(['admin']);
+    $pdo = Database::getConnection();
+    if (!check_form_token($_POST['form_token'] ?? '')) {
+        set_flash('error', "Action invalide ou session expiree. Merci de reessayer.");
+        Flight::redirect('/passagers/' . $id);
+        return;
+    }
+
+    // Regle : on bloque si le passager a des reservations (historique des recettes).
+    $check = $pdo->prepare("SELECT COUNT(*) FROM orders WHERE customer_id = :id");
+    $check->execute([':id' => $id]);
+    if ((int) $check->fetchColumn() > 0) {
+        set_flash('error', "Suppression definitive impossible : ce passager a des reservations liees.");
+        Flight::redirect('/passagers/' . $id);
+        return;
+    }
+
+    try {
+        $stmt = $pdo->prepare("DELETE FROM customer WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+        AuditLog::write('customer_hard_delete', 'customer', (int) $id, 'Suppression definitive');
+        set_flash('success', 'Passager supprime definitivement.');
+        Flight::redirect('/passagers');
+    } catch (Throwable $e) {
+        set_flash('error', "Une erreur est survenue. La suppression n'a pas ete effectuee.");
+        Flight::redirect('/passagers/' . $id);
+    }
+});
+
+Flight::route('GET /voyages/@id:[0-9]+/supprimer-definitif', function ($id) {
+    require_role(['admin']);
+    $pdo = Database::getConnection();
+    $stmt = $pdo->prepare("SELECT p.id, p.departure_time, c.name AS line_name
+                           FROM product p JOIN category c ON c.id = p.category_id
+                           WHERE p.id = :id");
+    $stmt->execute([':id' => $id]);
+    $product = $stmt->fetch();
+    if (!$product) {
+        Flight::response()->status(404);
+        Flight::render('404.php', ['title' => 'Voyage introuvable']);
+        return;
+    }
+    Flight::render('voyages_hard_delete.php', [
+        'title' => 'Suppression definitive',
+        'product' => $product,
+        'formToken' => create_form_token()
+    ]);
+});
+
+Flight::route('POST /voyages/@id:[0-9]+/supprimer-definitif', function ($id) {
+    require_role(['admin']);
+    $pdo = Database::getConnection();
+    if (!check_form_token($_POST['form_token'] ?? '')) {
+        set_flash('error', "Action invalide ou session expiree. Merci de reessayer.");
+        Flight::redirect('/voyages');
+        return;
+    }
+
+    $check = $pdo->prepare("SELECT COUNT(*) FROM order_line WHERE product_id = :id");
+    $check->execute([':id' => $id]);
+    if ((int) $check->fetchColumn() > 0) {
+        set_flash('error', "Suppression definitive impossible : ce voyage est utilise dans des reservations.");
+        Flight::redirect('/voyages');
+        return;
+    }
+
+    try {
+        $stmt = $pdo->prepare("DELETE FROM product WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+        AuditLog::write('product_hard_delete', 'product', (int) $id, 'Suppression definitive');
+        set_flash('success', 'Voyage supprime definitivement.');
+        Flight::redirect('/voyages');
+    } catch (Throwable $e) {
+        set_flash('error', "Une erreur est survenue. La suppression n'a pas ete effectuee.");
+        Flight::redirect('/voyages');
+    }
+});
+
+// Gestion des roles (admin) : chaque changement est journalise.
+Flight::route('GET /admin/utilisateurs', function () {
+    require_role(['admin']);
+    $pdo = Database::getConnection();
+    $users = $pdo->query("SELECT id, name, email, role, deleted_at FROM user ORDER BY name ASC")->fetchAll();
+    Flight::render('admin_users.php', [
+        'title' => 'Utilisateurs',
+        'users' => $users,
+        'formToken' => create_form_token()
+    ]);
+});
+
+Flight::route('POST /admin/utilisateurs/@id:[0-9]+/role', function ($id) {
+    require_role(['admin']);
+    $pdo = Database::getConnection();
+    if (!check_form_token($_POST['form_token'] ?? '')) {
+        set_flash('error', "Action invalide ou session expiree. Merci de reessayer.");
+        Flight::redirect('/admin/utilisateurs');
+        return;
+    }
+
+    $role = (string) ($_POST['role'] ?? '');
+    if (!in_array($role, ['user', 'manager', 'admin'], true)) {
+        set_flash('error', "Role invalide.");
+        Flight::redirect('/admin/utilisateurs');
+        return;
+    }
+
+    $stmt = $pdo->prepare("SELECT id, role FROM user WHERE id = :id");
+    $stmt->execute([':id' => $id]);
+    $target = $stmt->fetch();
+    if (!$target) {
+        Flight::response()->status(404);
+        Flight::render('404.php', ['title' => 'Utilisateur introuvable']);
+        return;
+    }
+
+    $upd = $pdo->prepare("UPDATE user SET role = :role WHERE id = :id");
+    $upd->execute([':role' => $role, ':id' => $id]);
+
+    AuditLog::write('role_changed', 'user', (int) $id, $target['role'] . ' -> ' . $role);
+
+    set_flash('success', 'Role mis a jour.');
+    Flight::redirect('/admin/utilisateurs');
 });
 
 Flight::map('notFound', function () {

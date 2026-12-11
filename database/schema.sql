@@ -4,6 +4,7 @@
 
 PRAGMA foreign_keys = ON;
 
+DROP TABLE IF EXISTS order_status_history;
 DROP TABLE IF EXISTS order_line;
 DROP TABLE IF EXISTS orders;
 DROP TABLE IF EXISTS product;
@@ -19,6 +20,7 @@ CREATE TABLE user (
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
     pending_email TEXT NULL,
+    email_verified_at TEXT NULL,
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('user', 'manager', 'admin')),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -107,6 +109,20 @@ CREATE TABLE orders (
     FOREIGN KEY (customer_id) REFERENCES customer(id),
     FOREIGN KEY (user_id) REFERENCES user(id)
 );
+
+-- Historique des changements de statut d'une reservation (Niveau 3 - etape 4).
+CREATE TABLE order_status_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL,
+    old_status TEXT NULL,
+    new_status TEXT NOT NULL,
+    user_id INTEGER NULL,
+    changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (order_id) REFERENCES orders(id),
+    FOREIGN KEY (user_id) REFERENCES user(id)
+);
+
+CREATE INDEX idx_status_history_order ON order_status_history(order_id);
 
 -- Table des lignes de reservation (places reservees sur un voyage).
 -- seats_reserved = quantite (quantity), unit_price_ariary = prix unitaire copie (unit_price).
