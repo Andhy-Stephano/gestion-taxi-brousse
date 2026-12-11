@@ -7,6 +7,7 @@ require __DIR__ . '/app/CustomerHelpers.php';
 require __DIR__ . '/app/ProductHelpers.php';
 require __DIR__ . '/app/AuthHelpers.php';
 require __DIR__ . '/app/Flash.php';
+require __DIR__ . '/app/Logger.php';
 
 session_start();
 
@@ -610,14 +611,177 @@ Flight::route('POST /deconnexion', function () {
     Flight::redirect('/connexion');
 });
 
+// Midera - Etape 6 : tableau de bord (requêtes + période)
 Flight::route('GET /gestion', function () {
     require_role(['manager', 'admin']);
-    echo '<h1>Espace gestion</h1><p>Page reservee au gestionnaire et a l\'administrateur.</p><p><a href="/">Accueil</a></p>';
+    $pdo = Database::getConnection();
+
+    $period = $_GET['period'] ?? 'today';
+    $allowed = ['today', '7days', '30days'];
+    if (!in_array($period, $allowed, true)) {
+        $period = 'today';
+    }
+
+    // Période choisie
+    if ($period === 'today') {
+        $dateFrom = date('Y-m-d 00:00:00');
+        $periodLabel = "aujourd'hui";
+    } elseif ($period === '7days') {
+        $dateFrom = date('Y-m-d 00:00:00', strtotime('-6 days'));
+        $periodLabel = '7 derniers jours';
+    } else {
+        $dateFrom = date('Y-m-d 00:00:00', strtotime('-29 days'));
+        $periodLabel = '30 derniers jours';
+    }
+    $dateTo = date('Y-m-d 23:59:59');
+
+    // Réservations du jour (non supprimées)
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM orders
+                           WHERE deleted_at IS NULL
+                             AND date(order_date) = date('now')");
+    $stmt->execute();
+    $reservationsToday = (int)$stmt->fetchColumn();
+
+    // Chiffre d'affaires sur la période
+    // On compte seulement les réservations confirmées/validées/livrées (pas draft/pending/cancelled)
+    // et non supprimées, pour ne pas compter des réservations annulées.
+    $stmt = $pdo->prepare("SELECT COALESCE(SUM(ol.seats_reserved * ol.unit_price_ariary), 0)
+                           FROM orders o
+                           JOIN order_line ol ON ol.order_id = o.id
+                           WHERE o.deleted_at IS NULL
+                             AND o.status IN ('confirmed', 'validated', 'delivered')
+                             AND o.order_date BETWEEN :dateFrom AND :dateTo");
+    $stmt->execute([':dateFrom' => $dateFrom, ':dateTo' => $dateTo]);
+    $revenue = (int)$stmt->fetchColumn();
+
+    // Réservations en attente (non supprimées)
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM orders
+                           WHERE deleted_at IS NULL
+                             AND status IN ('pending', 'draft')");
+    $stmt->execute();
+    $pendingCount = (int)$stmt->fetchColumn();
+
+    Flight::render('dashboard.php', [
+        'title' => 'Tableau de bord',
+        'period' => $period,
+        'periodLabel' => $periodLabel,
+        'reservationsToday' => $reservationsToday,
+        'revenue' => $revenue,
+        'pendingCount' => $pendingCount
+    ]);
 });
 
 Flight::route('GET /admin', function () {
     require_role(['admin']);
     echo '<h1>Espace administration</h1><p>Page reservee a l\'administrateur.</p><p><a href="/">Accueil</a></p>';
+});
+
+// =============================
+// Midera - Etape 5 : suppression définitive (admin) + règle données liées
+// =============================
+
+// Confirmation suppression définitive passager (admin)
+Flight::route('GET /passagers/@id:[0-9]+/supprimer-definitif', function ($id) {
+    require_role(['admin']);
+    $pdo = Database::getConnection();
+    $stmt = $pdo->prepare("SELECT id, first_name, last_name FROM customer WHERE id = :id");
+    $stmt->execute([':id' => $id]);
+    $customer = $stmt->fetch();
+    if (!$customer) {
+        Flight::response()->status(404);
+        Flight::render('404.php', ['title' => 'Passager introuvable']);
+        return;
+    }
+    Flight::render('customers_hard_delete.php', [
+        'title' => 'Suppression définitive',
+        'customer' => $customer,
+        'formToken' => create_form_token()
+    ]);
+});
+
+// Traitement suppression définitive passager (admin)
+Flight::route('POST /passagers/@id:[0-9]+/supprimer-definitif', function ($id) {
+    require_role(['admin']);
+    $pdo = Database::getConnection();
+    $token = $_POST['form_token'] ?? '';
+    if (!check_form_token($token)) {
+        set_flash('error', "Action invalide ou session expirée. Merci de réessayer.");
+        Flight::redirect('/passagers/' . $id);
+        return;
+    }
+
+    // Règle choisie : blocage si des réservations existent (garde l'historique).
+    $checkOrders = $pdo->prepare("SELECT COUNT(*) FROM orders WHERE customer_id = :id");
+    $checkOrders->execute([':id' => $id]);
+    if ((int)$checkOrders->fetchColumn() > 0) {
+        set_flash('error', "Suppression définitive impossible : ce passager a des réservations liées.");
+        Flight::redirect('/passagers/' . $id);
+        return;
+    }
+
+    try {
+        $stmt = $pdo->prepare("DELETE FROM customer WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+        set_flash('success', 'Passager supprimé définitivement.');
+        Flight::redirect('/passagers');
+    } catch (PDOException $e) {
+        app_log('Hard delete customer: ' . $e->getMessage());
+        set_flash('error', "Une erreur est survenue. La suppression n'a pas été effectuée.");
+        Flight::redirect('/passagers/' . $id);
+    }
+});
+
+// Confirmation suppression définitive voyage (admin)
+Flight::route('GET /voyages/@id:[0-9]+/supprimer-definitif', function ($id) {
+    require_role(['admin']);
+    $pdo = Database::getConnection();
+    $stmt = $pdo->prepare("SELECT p.id, p.departure_time, c.name AS line_name
+                           FROM product p JOIN category c ON c.id = p.category_id
+                           WHERE p.id = :id");
+    $stmt->execute([':id' => $id]);
+    $product = $stmt->fetch();
+    if (!$product) {
+        Flight::response()->status(404);
+        Flight::render('404.php', ['title' => 'Voyage introuvable']);
+        return;
+    }
+    Flight::render('voyages_hard_delete.php', [
+        'title' => 'Suppression définitive',
+        'product' => $product,
+        'formToken' => create_form_token()
+    ]);
+});
+
+// Traitement suppression définitive voyage (admin)
+Flight::route('POST /voyages/@id:[0-9]+/supprimer-definitif', function ($id) {
+    require_role(['admin']);
+    $pdo = Database::getConnection();
+    $token = $_POST['form_token'] ?? '';
+    if (!check_form_token($token)) {
+        set_flash('error', "Action invalide ou session expirée. Merci de réessayer.");
+        Flight::redirect('/voyages');
+        return;
+    }
+
+    // Blocage si des lignes de réservation existent.
+    $checkLines = $pdo->prepare("SELECT COUNT(*) FROM order_line WHERE product_id = :id");
+    $checkLines->execute([':id' => $id]);
+    if ((int)$checkLines->fetchColumn() > 0) {
+        set_flash('error', "Suppression définitive impossible : ce voyage est utilisé dans des réservations.");
+        Flight::redirect('/voyages');
+        return;
+    }
+
+    try {
+        $stmt = $pdo->prepare("DELETE FROM product WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+        set_flash('success', 'Voyage supprimé définitivement.');
+        Flight::redirect('/voyages');
+    } catch (PDOException $e) {
+        app_log('Hard delete product: ' . $e->getMessage());
+        set_flash('error', "Une erreur est survenue. La suppression n'a pas été effectuée.");
+        Flight::redirect('/voyages');
+    }
 });
 
 Flight::map('notFound', function () {
