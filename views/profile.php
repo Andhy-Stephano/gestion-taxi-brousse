@@ -30,6 +30,9 @@ require __DIR__ . '/partials/header.php';
             <label for="email">Email</label>
             <input type="email" id="email" name="email" value="<?= htmlspecialchars($profile['email']) ?>" required>
             <?php if (!empty($infoErrors['email'])): ?><p class="field-error"><?= htmlspecialchars($infoErrors['email']) ?></p><?php endif; ?>
+            <?php if (!empty($profile['pending_email'])): ?>
+                <p class="muted">Nouvelle adresse en attente de confirmation : <strong><?= htmlspecialchars($profile['pending_email']) ?></strong>.</p>
+            <?php endif; ?>
 
             <p class="muted">Role : <?= htmlspecialchars($profile['role']) ?> (non modifiable).</p>
 
