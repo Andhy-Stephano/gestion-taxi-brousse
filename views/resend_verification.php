@@ -17,7 +17,7 @@ require __DIR__ . '/partials/header.php';
 <?php endif; ?>
 
 <div class="card">
-    <form method="POST" action="/verification-email/renvoyer">
+    <form method="POST" action="/verification-email/renvoyer" data-enhanced="1">
         <div class="form-group">
             <label for="email">Adresse e-mail</label>
             <input type="email" id="email" name="email" required value="<?= htmlspecialchars($old['email'] ?? '') ?>">
