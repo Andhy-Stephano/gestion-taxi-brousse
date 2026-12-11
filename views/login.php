@@ -28,6 +28,7 @@ require __DIR__ . '/partials/header.php';
         </div>
     </form>
 
+    <p class="muted"><a href="/mot-de-passe/oublie">Mot de passe oublie ?</a></p>
     <p class="muted">Pas de compte ? <a href="/inscription">Inscription</a></p>
 </div>
 <?php require __DIR__ . '/partials/footer.php'; ?>
