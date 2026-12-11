@@ -1,7 +1,9 @@
 <?php
 // app/ProductHelpers.php
-// Fonctions de validation pour les voyages (Midera - Niveau 2 Etape 1).
+// Fonctions de validation et de calcul pour les voyages.
 
+// Valide les donnees d'un voyage.
+// Retourne un tableau associatif : champ => message d'erreur.
 function validate_product_input(array $data): array
 {
     $errors = [];
@@ -11,30 +13,26 @@ function validate_product_input(array $data): array
     $price = trim((string)($data['price_ariary'] ?? ''));
     $seats = trim((string)($data['seats_total'] ?? ''));
 
-    // category_id doit être un nombre entier positif.
     if ($categoryId === '' || !ctype_digit($categoryId) || (int)$categoryId <= 0) {
-        $errors[] = "La ligne est obligatoire.";
+        $errors['category_id'] = "La ligne est obligatoire.";
     }
 
-    // Date/heure obligatoire.
     if ($departureTime === '') {
-        $errors[] = "La date et l'heure de départ sont obligatoires.";
+        $errors['departure_time'] = "La date et l'heure de depart sont obligatoires.";
     } else {
-        // Vérifie le format datetime-local (YYYY-MM-DDTHH:MM).
+        // Format datetime-local attendu : YYYY-MM-DDTHH:MM.
         $dt = DateTime::createFromFormat('Y-m-d\TH:i', $departureTime);
         if (!$dt || $dt->format('Y-m-d\TH:i') !== $departureTime) {
-            $errors[] = "La date de départ n'est pas valide.";
+            $errors['departure_time'] = "La date de depart n'est pas valide.";
         }
     }
 
-    // Prix en ariary : entier > 0.
     if ($price === '' || !ctype_digit($price) || (int)$price <= 0) {
-        $errors[] = "Le prix doit être un nombre entier supérieur à 0.";
+        $errors['price_ariary'] = "Le prix doit etre un nombre entier superieur a 0.";
     }
 
-    // Places : entier > 0.
-    if ($seats === '' || !ctype_digit($seats) || (int)$seats <= 0) {
-        $errors[] = "Le nombre de places doit être un nombre entier supérieur à 0.";
+    if ($seats === '' || !ctype_digit($seats) || (int)$seats < 0) {
+        $errors['seats_total'] = "Le nombre de places doit etre un entier positif ou nul.";
     }
 
     return $errors;

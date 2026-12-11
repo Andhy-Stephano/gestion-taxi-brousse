@@ -47,3 +47,33 @@ tr:last-child td{border-bottom:0}
 .meta li:last-child{border-bottom:0}
 .footer{max-width:1100px;margin:10px auto 30px;padding:0 16px;color:var(--muted);font-size:14px}
 @media (max-width:700px){.container{margin-top:18px}h1{font-size:24px}.page-head{flex-direction:column}}
+
+/* Charte niveau 2 : fil d'Ariane, badges, tableau de bord, formulaires. */
+.breadcrumb{font-size:14px;color:var(--muted);margin:0 0 10px}
+.breadcrumb a{color:var(--primary);text-decoration:none}
+.breadcrumb a:hover{text-decoration:underline}
+.field-error{color:var(--danger);font-weight:600;margin:6px 0 0}
+.table-actions a{margin-right:10px}
+.danger-link{color:var(--danger)}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;background:#eef3f8;color:#16324a}
+.badge-draft{background:#fff4d6;color:#7a5b00}
+.badge-validated{background:#e3f0ff;color:#0b4a86}
+.badge-delivered{background:var(--success-bg);color:#145f2c}
+.badge-cancelled{background:var(--danger-bg);color:#8a0018}
+.filters{padding:16px;margin-bottom:16px}
+.filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.filter-grid label{margin-top:0}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:16px}
+.kpi{display:flex;flex-direction:column;gap:4px}
+.kpi-label{color:var(--muted);font-size:14px}
+.kpi-value{font-size:26px;font-weight:700;color:#16324a}
+.chart-wrap{position:relative;height:320px}
+.grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.line-row{display:grid;grid-template-columns:minmax(240px,1fr) 120px auto;gap:12px;align-items:end;padding:12px 0;border-bottom:1px solid #edf1f5}
+.line-row label{margin-top:0}
+.line-actions{display:flex;align-items:flex-end}
+@media (max-width:700px){
+    .line-row{grid-template-columns:1fr}
+    .chart-wrap{height:240px}
+}
+

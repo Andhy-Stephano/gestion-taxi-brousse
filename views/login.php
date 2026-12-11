@@ -28,6 +28,7 @@ require __DIR__ . '/partials/header.php';
         </div>
     </form>
 
+    <p class="muted"><a href="/mot-de-passe/oublie">Mot de passe oublie ?</a></p>
     <p class="muted">Pas de compte ? <a href="/inscription">Inscription</a></p>
     <p class="muted"><a href="/mot-de-passe-oublie">Mot de passe oublié ?</a></p>
     <p class="muted"><a href="/verification-email/renvoyer">Renvoyer le lien de vérification</a></p>

@@ -4,6 +4,4 @@ vendor/
 *.pdf
 database/*.sqlite
 
-var/
-.env
 

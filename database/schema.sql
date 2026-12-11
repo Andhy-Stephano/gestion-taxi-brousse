@@ -12,6 +12,7 @@ DROP TABLE IF EXISTS orders;
 DROP TABLE IF EXISTS product;
 DROP TABLE IF EXISTS category;
 DROP TABLE IF EXISTS customer;
+DROP TABLE IF EXISTS user_token;
 DROP TABLE IF EXISTS user;
 
 -- Table des employes de la cooperative.
@@ -19,6 +20,7 @@ CREATE TABLE user (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
+    pending_email TEXT NULL,
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('user', 'manager', 'admin')),
     email_verified_at TEXT NULL, -- Niveau 3 (Midera étape 2) : date de vérification e-mail
@@ -26,6 +28,22 @@ CREATE TABLE user (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted_at TEXT NULL
 );
+
+-- Jetons a usage general (reset, verify, email_change).
+-- On stocke seulement le hachage SHA-256 du jeton, jamais le jeton en clair.
+CREATE TABLE user_token (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NULL,
+    type TEXT NOT NULL CHECK (type IN ('reset', 'verify', 'email_change')),
+    token_hash TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used_at TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES user(id)
+);
+
+CREATE INDEX idx_user_token_hash ON user_token(token_hash);
+CREATE INDEX idx_user_token_user_type ON user_token(user_id, type);
 
 -- Table des passagers.
 CREATE TABLE customer (
@@ -49,30 +67,36 @@ CREATE TABLE category (
 );
 
 -- Table des voyages (un voyage appartient a une ligne).
+-- price_ariary = prix du billet (doit etre > 0).
+-- seats_total = stock / nombre de places disponibles (peut etre 0 si complet).
 CREATE TABLE product (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     category_id INTEGER NOT NULL,
     departure_time TEXT NOT NULL,
     price_ariary INTEGER NOT NULL CHECK (price_ariary > 0),
-    seats_total INTEGER NOT NULL CHECK (seats_total > 0),
+    seats_total INTEGER NOT NULL CHECK (seats_total >= 0),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted_at TEXT NULL,
     FOREIGN KEY (category_id) REFERENCES category(id)
 );
 
 -- Table des reservations (une reservation appartient a un passager).
+-- total = somme des lignes (calculee en PHP, prix * quantite).
 CREATE TABLE orders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     customer_id INTEGER NOT NULL,
     user_id INTEGER NOT NULL,
     order_date TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'cancelled')),
+    status TEXT NOT NULL DEFAULT 'draft'
+        CHECK (status IN ('draft', 'validated', 'delivered', 'cancelled')),
+    total INTEGER NOT NULL DEFAULT 0 CHECK (total >= 0),
     deleted_at TEXT NULL,
     FOREIGN KEY (customer_id) REFERENCES customer(id),
     FOREIGN KEY (user_id) REFERENCES user(id)
 );
 
 -- Table des lignes de reservation (places reservees sur un voyage).
+-- seats_reserved = quantite (quantity), unit_price_ariary = prix unitaire copie (unit_price).
 CREATE TABLE order_line (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     order_id INTEGER NOT NULL,
@@ -83,48 +107,4 @@ CREATE TABLE order_line (
     FOREIGN KEY (product_id) REFERENCES product(id)
 );
 
--- =============================
--- Niveau 3 - Etape 1 : jetons à usage général (reset / verify / email_change)
--- =============================
-DROP TABLE IF EXISTS auth_token;
-CREATE TABLE auth_token (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL,
-    type TEXT NOT NULL CHECK (type IN ('reset', 'verify', 'email_change')),
-    token_hash TEXT NOT NULL,      -- on stocke seulement le hachage SHA-256 du jeton
-    expires_at TEXT NOT NULL,      -- date d'expiration
-    used_at TEXT NULL,             -- NULL = pas encore utilisé ; date = utilisé (usage unique)
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES user(id)
-);
 
--- =============================
--- Niveau 3 - Etape 3 : journal des actions sensibles
--- =============================
-DROP TABLE IF EXISTS audit_log;
-CREATE TABLE audit_log (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NULL,          -- nullable : ex. connexion échouée / action sans utilisateur connu
-    action TEXT NOT NULL,          -- ex: login_failed, customer_soft_delete, role_changed
-    entity TEXT NULL,              -- ex: user, customer, order
-    entity_id INTEGER NULL,
-    details TEXT NULL,             -- texte court (JAMAIS de mot de passe ni de jeton)
-    ip TEXT NULL,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES user(id)
-);
-
--- =============================
--- Niveau 3 - Etape 4 : historique des statuts de réservation
--- =============================
-DROP TABLE IF EXISTS order_status_history;
-CREATE TABLE order_status_history (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    order_id INTEGER NOT NULL,
-    old_status TEXT NULL,
-    new_status TEXT NOT NULL,
-    user_id INTEGER NULL,
-    changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (order_id) REFERENCES orders(id),
-    FOREIGN KEY (user_id) REFERENCES user(id)
-);
