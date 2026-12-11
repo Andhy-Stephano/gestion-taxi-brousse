@@ -5,6 +5,7 @@
 PRAGMA foreign_keys = ON;
 
 DROP TABLE IF EXISTS order_status_history;
+DROP TABLE IF EXISTS auth_token;
 DROP TABLE IF EXISTS order_line;
 DROP TABLE IF EXISTS orders;
 DROP TABLE IF EXISTS product;

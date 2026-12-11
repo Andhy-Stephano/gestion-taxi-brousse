@@ -30,5 +30,6 @@ require __DIR__ . '/partials/header.php';
 
     <p class="muted"><a href="/mot-de-passe/oublie">Mot de passe oublie ?</a></p>
     <p class="muted">Pas de compte ? <a href="/inscription">Inscription</a></p>
+    <p class="muted"><a href="/verification-email/renvoyer">Renvoyer le lien de verification</a></p>
 </div>
 <?php require __DIR__ . '/partials/footer.php'; ?>
