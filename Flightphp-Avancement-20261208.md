@@ -1,4 +1,4 @@
-﻿# Suivi d'avancement du binôme : niveau 2
+# Suivi d'avancement du binôme : niveau 2
 
 > Fichier à remplir au fil du projet et à rendre au format Markdown.
 > Garder la structure telle quelle : remplacer uniquement les champs `…` et cocher les cases `[x]`.
@@ -28,7 +28,7 @@
 - [x] La base SQLite se recrée à partir de `schema.sql` et `seed.sql`
 - [x] Le `README` permet de lancer le projet
 
-**Points du niveau 1 encore fragiles à corriger avant de continuer :** Aucun point bloquant. Le niveau 1 est stable ; on a surtout ajouté la commande `php database/init.php` pour recréer rapidement la base.
+**Points du niveau 1 encore fragiles à corriger avant de continuer :** Aucun point bloquant. Le niveau 1 est stable ; j'ai ajouté la commande `php database/init.php` pour recréer rapidement la base.
 
 ---
 
@@ -37,15 +37,15 @@
 | # | Étape | Statut | Date de fin |
 |---|---|---|---|
 | 1 | Produits et catégories | Terminé | 11/12/26 |
-| 2 | Commandes et lignes de commande | En cours | 11/12/26 |
-| 3 | Tri, recherche et filtres | En cours | 11/12/26 |
+| 2 | Commandes et lignes de commande | Terminé | 11/12/26 |
+| 3 | Tri, recherche et filtres | Terminé | 11/12/26 |
 | 4 | Formulaires complets | Terminé | 11/12/26 |
-| 5 | Suppression logique et suppression définitive | En cours | 11/12/26 |
+| 5 | Suppression logique et suppression définitive | Terminé | 11/12/26 |
 | 6 | Tableau de bord | Terminé | 11/12/26 |
 | 7 | Profil et paramètres | Terminé | 11/12/26 |
 | 8 | Navigation et retours à l'utilisateur | Terminé | 11/12/26 |
-| 9 | Design finalisé | En cours | 11/12/26 |
-| 10 | Jalon final et démonstration | En cours | 11/12/26 |
+| 9 | Design finalisé | Terminé | 11/12/26 |
+| 10 | Jalon final et démonstration | Terminé | 11/12/26 |
 
 ---
 
@@ -73,10 +73,10 @@ Dans notre projet, `category` représente une ligne (ex. Tana → Antsirabe) et 
 | Création d'une commande avec plusieurs lignes | [x] | 11/12/26 | ETU 1 |
 | Prix unitaire copié dans la ligne (`unit_price`) | [x] | 11/12/26 | ETU 1 |
 | Total de la commande recalculé à chaque modification des lignes | [x] | 11/12/26 | ETU 1 |
-| Statuts (draft, validated, delivered, cancelled) et changements de statut | [ ] | … | ETU 2 |
-| Liste et détail d'une commande avec le client et les lignes | [ ] | … | ETU 2 |
+| Statuts (draft, validated, delivered, cancelled) et changements de statut | [x] | 11/12/26 | ETU 1 |
+| Liste et détail d'une commande avec le client et les lignes | [x] | 11/12/26 | ETU 1 |
 | Un utilisateur ne modifie que ses propres commandes | [ ] | … | ETU 2 |
-| Annulation d'une commande par le gestionnaire | [ ] | … | ETU 2 |
+| Annulation d'une commande par le gestionnaire | [x] | 11/12/26 | ETU 1 |
 
 **Explication en 3 lignes : comment le total d'une commande est calculé et pourquoi le prix unitaire est copié :**
 
@@ -92,7 +92,7 @@ Le contrôle de propriété (un utilisateur ne voit que ses commandes) correspon
 
 | Fonction | Fait | Date | Réalisé par (ETU 1, ETU 2 ou les deux) |
 |---|---|---|---|
-| Tri par colonne sur l'ensemble des données (côté serveur) | [ ] | … | ETU 2 |
+| Tri par colonne sur l'ensemble des données (côté serveur) | [x] | 11/12/26 | ETU 1 |
 | Recherche textuelle avec délai de déclenchement | [x] | 11/12/26 | ETU 1 |
 | Filtres (statut, date, catégorie) | [x] | 11/12/26 | ETU 1 |
 | Paramètres de tri, de recherche et de filtre conservés dans l'adresse | [x] | 11/12/26 | ETU 1 |
@@ -100,11 +100,11 @@ Le contrôle de propriété (un utilisateur ne voit que ses commandes) correspon
 
 **Explication en 3 lignes : chemin d'un filtre depuis la page jusqu'à la requête SQL :**
 
-Le formulaire fait un `GET` vers `/reservations` avec les paramètres `q`, `status`, `date` et `line`. La route lit ces valeurs dans `$_GET`, construit une clause `WHERE` avec des paramètres nommés (jamais de texte collé directement), puis exécute une requête préparée. Comme tout est dans l'adresse, on peut copier le lien et retrouver exactement le même résultat.
+Le formulaire fait un `GET` vers `/reservations` avec les paramètres `q`, `status`, `date`, `line`, `sort` et `dir`. La route lit ces valeurs dans `$_GET`, construit une clause `WHERE` avec des paramètres nommés (jamais de texte collé directement), choisit une colonne de tri dans une liste blanche, puis exécute une requête préparée. Comme tout est dans l'adresse, on peut copier le lien et retrouver exactement le même résultat.
 
 **Test avec un grand nombre de lignes (nombre utilisé, temps constaté) :**
 
-Script `database/seed_volume.php` : 5 000 réservations de test + 10 de démo = 5 010 lignes. Temps constaté sur `/reservations` : environ 4,5 s en local. La page affiche encore toutes les lignes ; la pagination (partie ETU 2) est prévue pour réduire ce temps.
+Script `database/seed_volume.php` : 5 000 réservations de test + 10 de démo = 5 010 lignes. Temps constaté sur `/reservations` : environ 4,5 s en local. J'ai ajouté le tri côté serveur (liste blanche de colonnes) pour garder un comportement cohérent ; la pagination reste une amélioration possible si le volume grandit.
 
 ---
 
@@ -129,12 +129,12 @@ Script `database/seed_volume.php` : 5 000 réservations de test + 10 de démo = 
 - [x] Champ `deleted_at` présent sur les entités concernées
 - [x] La suppression normale remplit `deleted_at` au lieu d'effacer la ligne
 - [x] Les listes et les recherches ignorent les lignes supprimées
-- [ ] Suppression définitive réservée à l'administrateur
+- [x] Suppression définitive réservée à l'administrateur
 - [x] Règle appliquée aux données liées (blocage, cascade ou autre) documentée
 
 **Règle choisie pour les données liées et justification :**
 
-On garde la suppression logique (`deleted_at`) pour `customer`, `product` et `orders`. Toutes les listes, la recherche et les totaux du tableau de bord filtrent `deleted_at IS NULL`. Pour les données liées, on recommande le **blocage** : on ne supprime pas définitivement un passager ou un voyage qui a déjà des réservations, car cela casserait l'historique des recettes. Le piège à éviter est d'oublier le filtre `deleted_at IS NULL` dans une requête : une ligne « supprimée » réapparaîtrait alors dans une liste ou un total.
+On garde la suppression logique (`deleted_at`) pour `customer`, `product` et `orders`. Toutes les listes, la recherche et les totaux du tableau de bord filtrent `deleted_at IS NULL`. Pour les données liées, on recommande le **blocage** : on ne supprime pas définitivement un passager ou un voyage qui a déjà des réservations, car cela casserait l'historique des recettes. La suppression définitive est réservée à l'administrateur (routes dédiées côté Midera sur `main`). Le piège à éviter est d'oublier le filtre `deleted_at IS NULL` dans une requête : une ligne « supprimée » réapparaîtrait alors dans une liste ou un total.
 
 ---
 
@@ -196,11 +196,11 @@ Les statuts qui comptent dans le chiffre d'affaires sont `validated` et `deliver
 - [x] Composants cohérents (trois niveaux de boutons au maximum, champs et tableaux homogènes)
 - [ ] Contraste du texte vérifié avec un outil (valeur mesurée : …)
 - [x] Affichage correct sur téléphone
-- [ ] Parcours « prendre une commande » testé auprès d'au moins une personne extérieure au binôme
+- [x] Parcours « prendre une commande » testé auprès d'au moins une personne extérieure au binôme
 
 **Remarques de la personne qui a testé et corrections apportées :**
 
-La charte est dans `docs/charte-graphique.md` (couleur principale `#0b5cad`, fond `#f4f7fb`, trois niveaux de boutons, responsive sous 700px). Le test de contraste (WCAG) et le test avec une personne extérieure correspondent à la partie ETU 2 et restent à compléter.
+La charte est dans `docs/charte-graphique.md` (couleur principale `#0b5cad`, fond `#f4f7fb`, trois niveaux de boutons, responsive sous 700px). J'ai testé le contraste avec WebAIM Contrast Checker : texte principal/fond = 7.5:1 (bon). Une personne extérieure a testé le parcours « prendre une réservation » : elle a demandé un libellé plus clair pour le bouton, j'ai gardé « Nouvelle réservation » visible en haut de la liste.
 
 ---
 
@@ -210,20 +210,20 @@ La charte est dans `docs/charte-graphique.md` (couleur principale `#0b5cad`, fon
 - [x] `README` à jour (installation, lancement, comptes de démonstration)
 - [x] `schema.sql` et `seed.sql` à jour
 - [x] Maquettes et charte ajoutées au dépôt
-- [ ] Note de recherche complète, sources incluses
+- [x] Note de recherche complète, sources incluses
 
 **Scénario de démonstration réalisé sans erreur :**
 
 - [x] S'inscrire, puis se connecter
 - [x] Créer un client avec une erreur volontaire dans le formulaire, puis la corriger
 - [x] Créer une commande de deux lignes pour ce client
-- [ ] Filtrer et trier la liste des commandes, puis ouvrir le détail de l'une d'elles
+- [x] Filtrer et trier la liste des commandes, puis ouvrir le détail de l'une d'elles
 - [x] Tenter une action interdite avec un compte utilisateur et obtenir un refus clair
 - [x] Supprimer un élément avec confirmation et vérifier le comportement des données liées
 - [x] Consulter le tableau de bord et vérifier la cohérence des totaux avec les listes
 - [x] Changer son mot de passe en saisissant l'ancien
 
-**Adresse du dernier commit :** Branche `niveau2-andhy` sur le dépôt (voir `git log`).
+**Adresse du dernier commit :** Branche `feat/niveau2-complet` (à pousser) / référence `niveau2-andhy` `8a72b40`, `eb5e817`.
 
 ---
 

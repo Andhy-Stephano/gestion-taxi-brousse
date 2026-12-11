@@ -45,6 +45,22 @@ require __DIR__ . '/partials/header.php';
                 <?php endforeach; ?>
             </select>
         </div>
+        <div>
+            <label for="sort">Trier par</label>
+            <select id="sort" name="sort">
+                <option value="date" <?= ($sort ?? 'date') === 'date' ? 'selected' : '' ?>>Date</option>
+                <option value="passager" <?= ($sort ?? '') === 'passager' ? 'selected' : '' ?>>Passager</option>
+                <option value="total" <?= ($sort ?? '') === 'total' ? 'selected' : '' ?>>Total</option>
+                <option value="statut" <?= ($sort ?? '') === 'statut' ? 'selected' : '' ?>>Statut</option>
+            </select>
+        </div>
+        <div>
+            <label for="dir">Ordre</label>
+            <select id="dir" name="dir">
+                <option value="desc" <?= ($dir ?? 'desc') === 'desc' ? 'selected' : '' ?>>Descendant</option>
+                <option value="asc" <?= ($dir ?? 'desc') === 'asc' ? 'selected' : '' ?>>Ascendant</option>
+            </select>
+        </div>
     </div>
     <div class="actions-row">
         <button type="submit" class="btn">Filtrer</button>

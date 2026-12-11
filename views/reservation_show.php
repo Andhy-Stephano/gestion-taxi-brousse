@@ -21,6 +21,20 @@ require __DIR__ . '/partials/header.php';
         <li><strong>Statut :</strong> <span class="badge badge-<?= htmlspecialchars($order['status']) ?>"><?= htmlspecialchars(reservation_status_label($order['status'])) ?></span></li>
         <li><strong>Total :</strong> <?= htmlspecialchars((string)$order['total']) ?> Ar</li>
     </ul>
+    <?php if (!empty($allowedStatuses) && in_array($_SESSION['user']['role'] ?? '', ['manager', 'admin'], true)): ?>
+        <form method="POST" action="/reservations/<?= (int)$order['id'] ?>/statut" class="inline-form" style="margin-top:12px;display:flex;gap:8px;align-items:end;flex-wrap:wrap;">
+            <input type="hidden" name="form_token" value="<?= htmlspecialchars($formToken ?? '') ?>">
+            <div>
+                <label for="status">Changer le statut</label>
+                <select id="status" name="status">
+                    <?php foreach ($allowedStatuses as $s): ?>
+                        <option value="<?= htmlspecialchars($s) ?>"><?= htmlspecialchars(reservation_status_label($s)) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <button type="submit" class="btn">Mettre a jour</button>
+        </form>
+    <?php endif; ?>
 </div>
 
 <h2>Lignes</h2>
