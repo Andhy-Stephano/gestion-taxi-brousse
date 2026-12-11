@@ -80,7 +80,7 @@ Dans notre projet, `category` représente une ligne (ex. Tana → Antsirabe) et 
 
 **Explication en 3 lignes : comment le total d'une commande est calculé et pourquoi le prix unitaire est copié :**
 
-Au moment de la réservation, je lis le prix du voyage dans `product.price_ariary` et je le recopie dans la ligne (`unit_price_ariary`). Ensuite je calcule le total en PHP : pour chaque ligne, quantité × prix unitaire, puis j'additionne. On copie le prix pour garder le prix du jour de la réservation, même si le tarif du voyage change plus tard ; ainsi l'historique des recettes reste correct.
+Au moment de la réservation, j'ai lu le prix du voyage dans `product.price_ariary` et je l'ai recopié dans la ligne (`unit_price_ariary`). Ensuite j'ai calculé le total en PHP : pour chaque ligne, quantité × prix unitaire, puis j'ai additionné. On a copié le prix pour garder le prix du jour de la réservation, même si le tarif du voyage change plus tard ; ainsi l'historique des recettes reste correct.
 
 **Test réalisé pour vérifier la règle des droits (exemple : un utilisateur ouvre la commande d'un autre) et résultat :**
 
@@ -245,7 +245,7 @@ L'IA proposait des colonnes `price`, `stock`, `quantity`, `unit_price`, alors qu
 
 **Une notion comprise grâce à l'IA et expliquée ici avec les mots du binôme :**
 
-J'ai compris la transaction PDO : je regroupe l'insertion de la réservation et de ses lignes entre `beginTransaction()` et `commit()`. Si une ligne échoue, `rollBack()` annule tout, donc on ne peut pas avoir une réservation sans lignes ou un total faux.
+J'ai compris la transaction PDO : j'ai regroupé l'insertion de la réservation et de ses lignes entre `beginTransaction()` et `commit()`. Si une ligne échoue, `rollBack()` annule tout, donc on ne peut pas avoir une réservation sans lignes ou un total faux.
 
 ---
 
