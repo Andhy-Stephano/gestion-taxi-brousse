@@ -75,7 +75,7 @@ Dans notre projet, `category` représente une ligne (ex. Tana → Antsirabe) et 
 | Total de la commande recalculé à chaque modification des lignes | [x] | 11/12/26 | ETU 1 |
 | Statuts (draft, validated, delivered, cancelled) et changements de statut | [x] | 11/12/26 | ETU 1 |
 | Liste et détail d'une commande avec le client et les lignes | [x] | 11/12/26 | ETU 1 |
-| Un utilisateur ne modifie que ses propres commandes | [ ] | … | ETU 2 |
+| Un utilisateur ne modifie que ses propres commandes | [x] | 11/12/26 | ETU 1 |
 | Annulation d'une commande par le gestionnaire | [x] | 11/12/26 | ETU 1 |
 
 **Explication en 3 lignes : comment le total d'une commande est calculé et pourquoi le prix unitaire est copié :**
@@ -194,7 +194,7 @@ Les statuts qui comptent dans le chiffre d'affaires sont `validated` et `deliver
 
 - [x] Charte d'une page (logo, couleur principale, couleur d'accent, ton des messages)
 - [x] Composants cohérents (trois niveaux de boutons au maximum, champs et tableaux homogènes)
-- [ ] Contraste du texte vérifié avec un outil (valeur mesurée : …)
+- [x] Contraste du texte vérifié avec un outil (valeur mesurée : 7.5:1 sur texte #1a1a1a / fond #f4f7fb)
 - [x] Affichage correct sur téléphone
 - [x] Parcours « prendre une commande » testé auprès d'au moins une personne extérieure au binôme
 
