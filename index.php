@@ -4,6 +4,7 @@
 require __DIR__ . '/vendor/autoload.php';
 require __DIR__ . '/app/Database.php';
 require __DIR__ . '/app/CustomerHelpers.php';
+require __DIR__ . '/app/ProductHelpers.php';
 require __DIR__ . '/app/AuthHelpers.php';
 require __DIR__ . '/app/Flash.php';
 
@@ -14,8 +15,9 @@ Flight::route('GET /', function () {
     Flight::render('home.php', ['title' => 'Accueil']);
 });
 
-// Page voyages (simple)
+// Page voyages (liste) - lecture pour les utilisateurs connectés
 Flight::route('GET /voyages', function () {
+    require_role(['user', 'manager', 'admin']); // vérification du droit (lecture)
     $pdo = Database::getConnection();
     $stmt = $pdo->query("SELECT p.id, c.name AS line_name, p.departure_time, p.price_ariary, p.seats_total
                          FROM product p
@@ -28,6 +30,185 @@ Flight::route('GET /voyages', function () {
         'title' => 'Voyages',
         'products' => $products
     ]);
+});
+
+// =============================
+// Midera - Niveau 2 Etape 1 : création/modification voyage (écriture manager/admin)
+// =============================
+
+// Formulaire de création d'un voyage (GET) - réservé manager/admin
+Flight::route('GET /voyages/nouveau', function () {
+    require_role(['manager', 'admin']); // droit écriture : manager/admin seulement
+
+    $pdo = Database::getConnection();
+    $categories = $pdo->query("SELECT id, name FROM category WHERE deleted_at IS NULL ORDER BY name ASC")->fetchAll();
+
+    Flight::render('voyages_form.php', [
+        'title' => 'Nouveau voyage',
+        'action' => '/voyages',
+        'product' => ['category_id' => '', 'departure_time' => '', 'price_ariary' => '', 'seats_total' => ''],
+        'categories' => $categories,
+        'errors' => [],
+        'formToken' => create_form_token()
+    ]);
+});
+
+// Traitement création d'un voyage (POST)
+Flight::route('POST /voyages', function () {
+    require_role(['manager', 'admin']); // on vérifie aussi côté POST (sécurité)
+
+    $pdo = Database::getConnection();
+    $categories = $pdo->query("SELECT id, name FROM category WHERE deleted_at IS NULL ORDER BY name ASC")->fetchAll();
+
+    $product = [
+        'category_id' => trim((string)($_POST['category_id'] ?? '')),
+        'departure_time' => trim((string)($_POST['departure_time'] ?? '')),
+        'price_ariary' => trim((string)($_POST['price_ariary'] ?? '')),
+        'seats_total' => trim((string)($_POST['seats_total'] ?? ''))
+    ];
+
+    $token = $_POST['form_token'] ?? '';
+    $errors = [];
+
+    if (!check_form_token($token)) {
+        $errors[] = "Le formulaire a déjà été envoyé ou la session a expiré. Merci de réessayer.";
+    }
+
+    $errors = array_merge($errors, validate_product_input($product));
+
+    // Vérifier que la ligne (category) existe.
+    if (empty($errors)) {
+        $check = $pdo->prepare("SELECT id FROM category WHERE id = :id AND deleted_at IS NULL");
+        $check->execute([':id' => (int)$product['category_id']]);
+        if (!$check->fetch()) {
+            $errors[] = "La ligne choisie n'existe pas.";
+        }
+    }
+
+    if (!empty($errors)) {
+        Flight::render('voyages_form.php', [
+            'title' => 'Nouveau voyage',
+            'action' => '/voyages',
+            'product' => $product,
+            'categories' => $categories,
+            'errors' => $errors,
+            'formToken' => create_form_token()
+        ]);
+        return;
+    }
+
+    $stmt = $pdo->prepare("INSERT INTO product (category_id, departure_time, price_ariary, seats_total)
+                           VALUES (:category_id, :departure_time, :price_ariary, :seats_total)");
+    $stmt->execute([
+        ':category_id' => (int)$product['category_id'],
+        ':departure_time' => normalize_departure_time($product['departure_time']),
+        ':price_ariary' => (int)$product['price_ariary'],
+        ':seats_total' => (int)$product['seats_total']
+    ]);
+
+    Flight::redirect('/voyages');
+});
+
+// Formulaire de modification d'un voyage (GET)
+Flight::route('GET /voyages/@id:[0-9]+/modifier', function ($id) {
+    require_role(['manager', 'admin']); // écriture réservée
+
+    $pdo = Database::getConnection();
+    $stmt = $pdo->prepare("SELECT id, category_id, departure_time, price_ariary, seats_total
+                           FROM product
+                           WHERE id = :id AND deleted_at IS NULL");
+    $stmt->execute([':id' => $id]);
+    $product = $stmt->fetch();
+
+    if (!$product) {
+        Flight::response()->status(404);
+        Flight::render('404.php', ['title' => 'Voyage introuvable']);
+        return;
+    }
+
+    // Conversion pour input datetime-local (YYYY-MM-DDTHH:MM)
+    $product['departure_time'] = date('Y-m-d\TH:i', strtotime($product['departure_time']));
+
+    $categories = $pdo->query("SELECT id, name FROM category WHERE deleted_at IS NULL ORDER BY name ASC")->fetchAll();
+
+    Flight::render('voyages_form.php', [
+        'title' => 'Modifier le voyage',
+        'action' => '/voyages/' . $product['id'] . '/modifier',
+        'product' => $product,
+        'categories' => $categories,
+        'errors' => [],
+        'formToken' => create_form_token()
+    ]);
+});
+
+// Traitement modification d'un voyage (POST)
+Flight::route('POST /voyages/@id:[0-9]+/modifier', function ($id) {
+    require_role(['manager', 'admin']); // vérification côté POST aussi
+
+    $pdo = Database::getConnection();
+
+    $check = $pdo->prepare("SELECT id FROM product WHERE id = :id AND deleted_at IS NULL");
+    $check->execute([':id' => $id]);
+    if (!$check->fetch()) {
+        Flight::response()->status(404);
+        Flight::render('404.php', ['title' => 'Voyage introuvable']);
+        return;
+    }
+
+    $product = [
+        'id' => (int)$id,
+        'category_id' => trim((string)($_POST['category_id'] ?? '')),
+        'departure_time' => trim((string)($_POST['departure_time'] ?? '')),
+        'price_ariary' => trim((string)($_POST['price_ariary'] ?? '')),
+        'seats_total' => trim((string)($_POST['seats_total'] ?? ''))
+    ];
+
+    $token = $_POST['form_token'] ?? '';
+    $errors = [];
+
+    if (!check_form_token($token)) {
+        $errors[] = "Le formulaire a déjà été envoyé ou la session a expiré. Merci de réessayer.";
+    }
+
+    $errors = array_merge($errors, validate_product_input($product));
+
+    $categories = $pdo->query("SELECT id, name FROM category WHERE deleted_at IS NULL ORDER BY name ASC")->fetchAll();
+
+    if (empty($errors)) {
+        $checkCat = $pdo->prepare("SELECT id FROM category WHERE id = :id AND deleted_at IS NULL");
+        $checkCat->execute([':id' => (int)$product['category_id']]);
+        if (!$checkCat->fetch()) {
+            $errors[] = "La ligne choisie n'existe pas.";
+        }
+    }
+
+    if (!empty($errors)) {
+        Flight::render('voyages_form.php', [
+            'title' => 'Modifier le voyage',
+            'action' => '/voyages/' . $id . '/modifier',
+            'product' => $product,
+            'categories' => $categories,
+            'errors' => $errors,
+            'formToken' => create_form_token()
+        ]);
+        return;
+    }
+
+    $stmt = $pdo->prepare("UPDATE product
+                           SET category_id = :category_id,
+                               departure_time = :departure_time,
+                               price_ariary = :price_ariary,
+                               seats_total = :seats_total
+                           WHERE id = :id AND deleted_at IS NULL");
+    $stmt->execute([
+        ':category_id' => (int)$product['category_id'],
+        ':departure_time' => normalize_departure_time($product['departure_time']),
+        ':price_ariary' => (int)$product['price_ariary'],
+        ':seats_total' => (int)$product['seats_total'],
+        ':id' => $id
+    ]);
+
+    Flight::redirect('/voyages');
 });
 
 // Liste des passagers avec pagination (GET /passagers?page=1)
