@@ -17,6 +17,7 @@ CREATE TABLE user (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
+    pending_email TEXT NULL,
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('user', 'manager', 'admin')),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,

@@ -1072,7 +1072,7 @@ Flight::route('GET /tableau-bord', function () {
 Flight::route('GET /profil', function () {
     require_login();
     $pdo = Database::getConnection();
-    $stmt = $pdo->prepare("SELECT id, name, email, role FROM user WHERE id = :id AND deleted_at IS NULL");
+    $stmt = $pdo->prepare("SELECT id, name, email, pending_email, role FROM user WHERE id = :id AND deleted_at IS NULL");
     $stmt->execute([':id' => current_user()['id']]);
     $profile = $stmt->fetch();
 
@@ -1091,7 +1091,7 @@ Flight::route('POST /profil', function () {
     $pdo = Database::getConnection();
     $userId = (int)current_user()['id'];
 
-    $stmt = $pdo->prepare("SELECT id, name, email, role FROM user WHERE id = :id AND deleted_at IS NULL");
+    $stmt = $pdo->prepare("SELECT id, name, email, pending_email, role FROM user WHERE id = :id AND deleted_at IS NULL");
     $stmt->execute([':id' => $userId]);
     $profile = $stmt->fetch();
 
@@ -1111,8 +1111,9 @@ Flight::route('POST /profil', function () {
         $errors['email'] = "L'email n'est pas valide.";
     }
 
-    if (empty($errors)) {
-        $dup = $pdo->prepare("SELECT id FROM user WHERE email = :email AND id <> :id");
+    // L'email doit rester unique (emails actuels + emails en attente).
+    if (empty($errors) && $email !== $profile['email']) {
+        $dup = $pdo->prepare("SELECT id FROM user WHERE (email = :email OR pending_email = :email) AND id <> :id");
         $dup->execute([':email' => $email, ':id' => $userId]);
         if ($dup->fetch()) {
             $errors['email'] = "Cet email est deja utilise.";
@@ -1131,13 +1132,85 @@ Flight::route('POST /profil', function () {
         return;
     }
 
-    $upd = $pdo->prepare("UPDATE user SET name = :name, email = :email WHERE id = :id");
-    $upd->execute([':name' => $name, ':email' => $email, ':id' => $userId]);
+    // Le nom est mis a jour tout de suite.
+    // L'email n'est PAS remplace tout de suite : on l'enregistre dans pending_email,
+    // puis on envoie un lien de confirmation a la NOUVELLE adresse.
+    if ($email === $profile['email']) {
+        $upd = $pdo->prepare("UPDATE user SET name = :name WHERE id = :id");
+        $upd->execute([':name' => $name, ':id' => $userId]);
+        $_SESSION['user']['name'] = $name;
+        set_flash('success', 'Profil mis a jour.');
+        Flight::redirect('/profil');
+        return;
+    }
 
+    $upd = $pdo->prepare("UPDATE user SET name = :name, pending_email = :pending WHERE id = :id");
+    $upd->execute([':name' => $name, ':pending' => $email, ':id' => $userId]);
     $_SESSION['user']['name'] = $name;
-    $_SESSION['user']['email'] = $email;
 
-    set_flash('success', 'Profil mis a jour.');
+    // Ancien jeton email_change invalide, puis nouveau jeton cree.
+    invalidate_user_tokens($pdo, $userId, 'email_change');
+    $raw = create_user_token($pdo, $userId, 'email_change', 60);
+    $baseUrl = rtrim((string) env('APP_URL', 'http://localhost:8000'), '/');
+    $link = $baseUrl . '/profil/email/confirmer?token=' . urlencode($raw);
+
+    $body = "Bonjour,\n\n";
+    $body .= "Confirmez votre nouvelle adresse email en ouvrant ce lien (valable 60 minutes) :\n";
+    $body .= $link . "\n\n";
+    $body .= "Si vous n'etes pas a l'origine de cette demande, ignorez cet email.";
+    Mailer::send($email, 'Confirmez votre nouvelle adresse email', $body);
+
+    set_flash('success', "Nom mis a jour. Un email de confirmation a ete envoye a la nouvelle adresse.");
+    Flight::redirect('/profil');
+});
+
+// Confirmation du changement d'email (clic sur le lien envoye a la nouvelle adresse).
+Flight::route('GET /profil/email/confirmer', function () {
+    require_login();
+    $pdo = Database::getConnection();
+    $userId = (int) current_user()['id'];
+    $raw = (string) ($_GET['token'] ?? '');
+
+    $token = ($raw !== '') ? find_user_token($pdo, $raw, 'email_change') : null;
+
+    // Le jeton doit appartenir a l'utilisateur connecte.
+    if (!$token || (int) $token['user_id'] !== $userId) {
+        set_flash('error', "Lien de confirmation invalide, expire ou deja utilise.");
+        Flight::redirect('/profil');
+        return;
+    }
+
+    $stmt = $pdo->prepare("SELECT email, pending_email FROM user WHERE id = :id AND deleted_at IS NULL");
+    $stmt->execute([':id' => $userId]);
+    $row = $stmt->fetch();
+
+    if (!$row || empty($row['pending_email'])) {
+        consume_user_token($pdo, (int) $token['id']);
+        set_flash('error', "Aucun changement d'adresse en attente.");
+        Flight::redirect('/profil');
+        return;
+    }
+
+    // Verification finale : la nouvelle adresse ne doit pas avoir ete prise entre-temps.
+    $dup = $pdo->prepare("SELECT id FROM user WHERE email = :email AND id <> :id");
+    $dup->execute([':email' => $row['pending_email'], ':id' => $userId]);
+    if ($dup->fetch()) {
+        consume_user_token($pdo, (int) $token['id']);
+        set_flash('error', "Cette adresse est deja utilisee par un autre compte.");
+        Flight::redirect('/profil');
+        return;
+    }
+
+    // On ne remplace l'ancienne adresse qu'ici, apres clic sur le lien.
+    $upd = $pdo->prepare("UPDATE user SET email = :email, pending_email = NULL WHERE id = :id");
+    $upd->execute([':email' => $row['pending_email'], ':id' => $userId]);
+
+    consume_user_token($pdo, (int) $token['id']);
+    invalidate_user_tokens($pdo, $userId, 'email_change');
+
+    $_SESSION['user']['email'] = $row['pending_email'];
+
+    set_flash('success', "Adresse email confirmee et mise a jour.");
     Flight::redirect('/profil');
 });
 
