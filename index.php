@@ -27,16 +27,28 @@ Flight::route('GET /', function () {
 Flight::route('GET /voyages', function () {
     require_role(['user', 'manager', 'admin']); // vérification du droit (lecture)
     $pdo = Database::getConnection();
-    $stmt = $pdo->query("SELECT p.id, c.name AS line_name, c.departure_city, c.arrival_city, p.departure_time, p.price_ariary, p.seats_total
-                         FROM product p
-                         JOIN category c ON c.id = p.category_id
-                         WHERE p.deleted_at IS NULL AND c.deleted_at IS NULL
-                         ORDER BY p.departure_time ASC");
-    $products = $stmt->fetchAll();
+    $lowStock = (string) ($_GET['stock'] ?? '') === 'low';
+
+    $sql = "SELECT p.id, c.name AS line_name, c.departure_city, c.arrival_city, p.departure_time, p.price_ariary, p.seats_total, p.low_stock_threshold,
+                   (p.seats_total - COALESCE(SUM(CASE WHEN o.id IS NOT NULL THEN ol.seats_reserved ELSE 0 END), 0)) AS seats_left
+            FROM product p
+            JOIN category c ON c.id = p.category_id
+            LEFT JOIN order_line ol ON ol.product_id = p.id
+            LEFT JOIN orders o ON o.id = ol.order_id AND o.deleted_at IS NULL AND o.status <> 'cancelled'
+            WHERE p.deleted_at IS NULL AND c.deleted_at IS NULL
+              AND p.departure_time >= datetime('now')
+            GROUP BY p.id";
+    if ($lowStock) {
+        $sql .= " HAVING seats_left <= p.low_stock_threshold";
+    }
+    $sql .= " ORDER BY p.departure_time ASC";
+
+    $products = $pdo->query($sql)->fetchAll();
 
     Flight::render('voyages.php', [
         'title' => 'Voyages',
-        'products' => $products
+        'products' => $products,
+        'stockFilter' => $lowStock ? 'low' : ''
     ]);
 });
 
@@ -82,7 +94,7 @@ Flight::route('GET /voyages/nouveau', function () {
     Flight::render('voyages_form.php', [
         'title' => 'Nouveau voyage',
         'action' => '/voyages',
-        'product' => ['category_id' => '', 'departure_time' => '', 'price_ariary' => '', 'seats_total' => ''],
+        'product' => ['category_id' => '', 'departure_time' => '', 'price_ariary' => '', 'seats_total' => '', 'low_stock_threshold' => '5'],
         'categories' => $categories,
         'errors' => [],
         'formToken' => create_form_token()
@@ -100,7 +112,8 @@ Flight::route('POST /voyages', function () {
         'category_id' => trim((string)($_POST['category_id'] ?? '')),
         'departure_time' => trim((string)($_POST['departure_time'] ?? '')),
         'price_ariary' => trim((string)($_POST['price_ariary'] ?? '')),
-        'seats_total' => trim((string)($_POST['seats_total'] ?? ''))
+        'seats_total' => trim((string)($_POST['seats_total'] ?? '')),
+        'low_stock_threshold' => trim((string)($_POST['low_stock_threshold'] ?? '5'))
     ];
 
     $token = $_POST['form_token'] ?? '';
@@ -133,13 +146,14 @@ Flight::route('POST /voyages', function () {
         return;
     }
 
-    $stmt = $pdo->prepare("INSERT INTO product (category_id, departure_time, price_ariary, seats_total)
-                           VALUES (:category_id, :departure_time, :price_ariary, :seats_total)");
+    $stmt = $pdo->prepare("INSERT INTO product (category_id, departure_time, price_ariary, seats_total, low_stock_threshold)
+                           VALUES (:category_id, :departure_time, :price_ariary, :seats_total, :low_stock_threshold)");
     $stmt->execute([
         ':category_id' => (int)$product['category_id'],
         ':departure_time' => normalize_departure_time($product['departure_time']),
         ':price_ariary' => (int)$product['price_ariary'],
-        ':seats_total' => (int)$product['seats_total']
+        ':seats_total' => (int)$product['seats_total'],
+        ':low_stock_threshold' => (int)$product['low_stock_threshold']
     ]);
 
     Flight::redirect('/voyages');
@@ -150,7 +164,7 @@ Flight::route('GET /voyages/@id:[0-9]+/modifier', function ($id) {
     require_role(['manager', 'admin']); // écriture réservée
 
     $pdo = Database::getConnection();
-    $stmt = $pdo->prepare("SELECT id, category_id, departure_time, price_ariary, seats_total
+    $stmt = $pdo->prepare("SELECT id, category_id, departure_time, price_ariary, seats_total, low_stock_threshold
                            FROM product
                            WHERE id = :id AND deleted_at IS NULL");
     $stmt->execute([':id' => $id]);
@@ -196,7 +210,8 @@ Flight::route('POST /voyages/@id:[0-9]+/modifier', function ($id) {
         'category_id' => trim((string)($_POST['category_id'] ?? '')),
         'departure_time' => trim((string)($_POST['departure_time'] ?? '')),
         'price_ariary' => trim((string)($_POST['price_ariary'] ?? '')),
-        'seats_total' => trim((string)($_POST['seats_total'] ?? ''))
+        'seats_total' => trim((string)($_POST['seats_total'] ?? '')),
+        'low_stock_threshold' => trim((string)($_POST['low_stock_threshold'] ?? '5'))
     ];
 
     $token = $_POST['form_token'] ?? '';
@@ -234,13 +249,15 @@ Flight::route('POST /voyages/@id:[0-9]+/modifier', function ($id) {
                            SET category_id = :category_id,
                                departure_time = :departure_time,
                                price_ariary = :price_ariary,
-                               seats_total = :seats_total
+                               seats_total = :seats_total,
+                               low_stock_threshold = :low_stock_threshold
                            WHERE id = :id AND deleted_at IS NULL");
     $stmt->execute([
         ':category_id' => (int)$product['category_id'],
         ':departure_time' => normalize_departure_time($product['departure_time']),
         ':price_ariary' => (int)$product['price_ariary'],
         ':seats_total' => (int)$product['seats_total'],
+        ':low_stock_threshold' => (int)$product['low_stock_threshold'],
         ':id' => $id
     ]);
 
@@ -986,6 +1003,7 @@ Flight::route('GET /reservations', function () {
     $status = (string)($_GET['status'] ?? '');
     $date = (string)($_GET['date'] ?? '');
     $line = (string)($_GET['line'] ?? '');
+    $late = (string)($_GET['late'] ?? '') === '1';
     $sort = (string)($_GET['sort'] ?? 'date');
     $dir = strtolower((string)($_GET['dir'] ?? 'desc')) === 'asc' ? 'ASC' : 'DESC';
 
@@ -1012,6 +1030,9 @@ Flight::route('GET /reservations', function () {
     if ($line !== '' && ctype_digit($line)) {
         $where[] = "o.id IN (SELECT ol.order_id FROM order_line ol JOIN product p2 ON p2.id = ol.product_id WHERE p2.category_id = :line)";
         $params[':line'] = (int)$line;
+    }
+    if ($late) {
+        $where[] = "o.status = 'validated' AND EXISTS (SELECT 1 FROM order_line ol3 JOIN product p3 ON p3.id = ol3.product_id WHERE ol3.order_id = o.id AND p3.departure_time < datetime('now'))";
     }
 
     $sortMap = [
@@ -1045,6 +1066,7 @@ Flight::route('GET /reservations', function () {
         'status' => $status,
         'date' => $date,
         'line' => $line,
+        'late' => $late,
         'sort' => $sort,
         'dir' => strtolower($dir)
     ]);
@@ -1351,6 +1373,47 @@ Flight::route('GET /tableau-bord', function () {
         $values[] = $byDay[$d] ?? 0;
     }
 
+    // Alerte stock bas : voyages a venir dont les places restantes sont <= au seuil.
+    $lowStockStmt = $pdo->query("SELECT p.id, c.name AS line_name, p.departure_time, p.seats_total, p.low_stock_threshold,
+                                        (p.seats_total - COALESCE(SUM(CASE WHEN o.id IS NOT NULL THEN ol.seats_reserved ELSE 0 END), 0)) AS seats_left
+                                 FROM product p
+                                 JOIN category c ON c.id = p.category_id
+                                 LEFT JOIN order_line ol ON ol.product_id = p.id
+                                 LEFT JOIN orders o ON o.id = ol.order_id AND o.deleted_at IS NULL AND o.status <> 'cancelled'
+                                 WHERE p.deleted_at IS NULL AND c.deleted_at IS NULL
+                                   AND p.departure_time >= datetime('now')
+                                 GROUP BY p.id
+                                 HAVING seats_left <= p.low_stock_threshold
+                                 ORDER BY seats_left ASC, p.departure_time ASC");
+    $lowStockProducts = $lowStockStmt->fetchAll();
+    $lowStockCount = count($lowStockProducts);
+
+    // Alerte retard : reservation validee dont le voyage est deja parti.
+    $lateStmt = $pdo->query("SELECT o.id, o.order_date, c.first_name, c.last_name,
+                                    MIN(p.departure_time) AS departure_time
+                             FROM orders o
+                             JOIN customer c ON c.id = o.customer_id
+                             JOIN order_line ol ON ol.order_id = o.id
+                             JOIN product p ON p.id = ol.product_id
+                             WHERE o.deleted_at IS NULL
+                               AND o.status = 'validated'
+                               AND p.departure_time < datetime('now')
+                             GROUP BY o.id
+                             ORDER BY departure_time ASC");
+    $lateOrders = $lateStmt->fetchAll();
+    $lateCount = count($lateOrders);
+
+    $notificationsEnabled = true;
+    $hasPrefTable = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='user_preference'")->fetch();
+    if ($hasPrefTable) {
+        $pref = $pdo->prepare("SELECT notifications_enabled FROM user_preference WHERE user_id = :id");
+        $pref->execute([':id' => (int) current_user()['id']]);
+        $prefRow = $pref->fetch();
+        if ($prefRow) {
+            $notificationsEnabled = ((int) $prefRow['notifications_enabled'] === 1);
+        }
+    }
+
     Flight::render('dashboard.php', [
         'title' => 'Tableau de bord',
         'period' => $period,
@@ -1358,7 +1421,12 @@ Flight::route('GET /tableau-bord', function () {
         'ordersToday' => $ordersToday,
         'pending' => $pending,
         'labels' => json_encode($labels),
-        'values' => json_encode($values)
+        'values' => json_encode($values),
+        'lowStockCount' => $lowStockCount,
+        'lowStockProducts' => $lowStockProducts,
+        'lateCount' => $lateCount,
+        'lateOrders' => $lateOrders,
+        'notificationsEnabled' => $notificationsEnabled
     ]);
 });
 

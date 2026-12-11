@@ -91,6 +91,7 @@ CREATE TABLE product (
     departure_time TEXT NOT NULL,
     price_ariary INTEGER NOT NULL CHECK (price_ariary > 0),
     seats_total INTEGER NOT NULL CHECK (seats_total >= 0),
+    low_stock_threshold INTEGER NOT NULL DEFAULT 5,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted_at TEXT NULL,
     FOREIGN KEY (category_id) REFERENCES category(id)

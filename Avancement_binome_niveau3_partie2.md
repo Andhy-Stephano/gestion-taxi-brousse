@@ -37,7 +37,7 @@
 | # | Étape | Statut | Date de fin |
 |---|---|---|---|
 | 1 | Corbeille et restauration | Terminé | 11/12/26 |
-| 2 | Alertes du tableau de bord | À faire | … |
+| 2 | Alertes du tableau de bord | Terminé | 11/12/26 |
 | 3 | Préférences de l'utilisateur | À faire | … |
 | 4 | Gestion de la perte de connexion | À faire | … |
 | 5 | Contrôle qualité final | À faire | … |
@@ -69,21 +69,31 @@ Non, pas pour l'instant. Un vidage automatique ferait perdre la possibilité de 
 
 | Fonction | Fait | Date | Réalisé par (ETU 1, ETU 2 ou les deux) |
 |---|---|---|---|
-| Alerte de stock bas, avec un seuil défini | [ ] | … | … |
-| Alerte de commandes en retard | [ ] | … | … |
-| Alertes affichées avec un texte et une icône, pas la couleur seule | [ ] | … | … |
-| Lien de chaque alerte vers la liste filtrée correspondante | [ ] | … | … |
-| Calcul des alertes réalisé côté base de données | [ ] | … | … |
+| Alerte de stock bas, avec un seuil défini | [x] | 11/12/26 | ETU 1 |
+| Alerte de commandes en retard | [x] | 11/12/26 | ETU 1 |
+| Alertes affichées avec un texte et une icône, pas la couleur seule | [x] | 11/12/26 | ETU 2 |
+| Lien de chaque alerte vers la liste filtrée correspondante | [x] | 11/12/26 | ETU 2 |
+| Calcul des alertes réalisé côté base de données | [x] | 11/12/26 | les deux |
 
 **Définitions retenues :**
 
-- Seuil de stock bas (valeur fixe ou propre à chaque produit) : …
-- Critère d'une commande en retard : …
+- Seuil de stock bas (valeur fixe ou propre à chaque produit) : seuil propre à chaque voyage (`product.low_stock_threshold`, valeur par défaut 5). Un voyage à venir est en stock bas quand `places restantes <= seuil`, avec `places restantes = seats_total - somme des seats_reserved des réservations non annulées et non supprimées`.
+- Critère d'une commande en retard : réservation au statut `validated` (confirmée mais pas encore livrée) dont au moins un voyage lié a une `departure_time` passée (`departure_time < datetime('now')`). Les réservations `draft`, `cancelled`, `delivered` ou supprimées sont ignorées.
 
 **Requête SQL de l'alerte de stock bas (à coller) :**
 
 ```sql
-…
+SELECT p.id, c.name AS line_name, p.departure_time, p.seats_total, p.low_stock_threshold,
+       (p.seats_total - COALESCE(SUM(CASE WHEN o.id IS NOT NULL THEN ol.seats_reserved ELSE 0 END), 0)) AS seats_left
+FROM product p
+JOIN category c ON c.id = p.category_id
+LEFT JOIN order_line ol ON ol.product_id = p.id
+LEFT JOIN orders o ON o.id = ol.order_id AND o.deleted_at IS NULL AND o.status <> 'cancelled'
+WHERE p.deleted_at IS NULL AND c.deleted_at IS NULL
+  AND p.departure_time >= datetime('now')
+GROUP BY p.id
+HAVING seats_left <= p.low_stock_threshold
+ORDER BY seats_left ASC, p.departure_time ASC;
 ```
 
 ---

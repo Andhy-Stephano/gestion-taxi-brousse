@@ -18,6 +18,13 @@ $canEdit = $currentUser && in_array($currentUser['role'] ?? '', ['manager', 'adm
 
 <?php require __DIR__ . '/_flash.php'; ?>
 
+<?php if (($stockFilter ?? '') === 'low'): ?>
+    <div class="card">
+        <p><strong>Alerte stock bas :</strong> voyages a venir dont les places restantes sont inferieures ou egales au seuil.</p>
+        <p><a href="/voyages">Voir tous les voyages</a></p>
+    </div>
+<?php endif; ?>
+
 <?php if (empty($products)): ?>
     <div class="empty">
         Aucun voyage prevu.
@@ -33,6 +40,8 @@ $canEdit = $currentUser && in_array($currentUser['role'] ?? '', ['manager', 'adm
                     <th>Depart</th>
                     <th>Prix (Ar)</th>
                     <th>Places</th>
+                    <th>Restantes</th>
+                    <th>Seuil</th>
                     <th>Action</th>
                 </tr>
             </thead>
@@ -44,6 +53,8 @@ $canEdit = $currentUser && in_array($currentUser['role'] ?? '', ['manager', 'adm
                         <td><?= htmlspecialchars($p['departure_time']) ?></td>
                         <td><?= htmlspecialchars((string)$p['price_ariary']) ?></td>
                         <td><?= htmlspecialchars((string)$p['seats_total']) ?></td>
+                        <td><?= htmlspecialchars((string)($p['seats_left'] ?? '')) ?></td>
+                        <td><?= htmlspecialchars((string)($p['low_stock_threshold'] ?? '5')) ?></td>
                         <td class="table-actions">
                             <a href="/voyages/<?= urlencode((string)$p['id']) ?>">Voir</a>
                             <?php if ($canEdit): ?>

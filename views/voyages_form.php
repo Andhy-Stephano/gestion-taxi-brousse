@@ -58,6 +58,12 @@ require __DIR__ . '/partials/header.php';
                value="<?= htmlspecialchars((string)($product['seats_total'] ?? '')) ?>" required>
         <?php if (!empty($errors['seats_total'])): ?><p class="field-error"><?= htmlspecialchars($errors['seats_total']) ?></p><?php endif; ?>
 
+        <label for="low_stock_threshold">Seuil d'alerte stock bas</label>
+        <input type="number" id="low_stock_threshold" name="low_stock_threshold" min="0" step="1"
+               value="<?= htmlspecialchars((string)($product['low_stock_threshold'] ?? '5')) ?>" required>
+        <p class="muted">Alerte quand les places restantes sont <= ce seuil.</p>
+        <?php if (!empty($errors['low_stock_threshold'])): ?><p class="field-error"><?= htmlspecialchars($errors['low_stock_threshold']) ?></p><?php endif; ?>
+
         <div class="actions-row">
             <button class="btn js-submit" type="submit">Enregistrer</button>
             <a class="btn btn-secondary" href="/voyages">Annuler</a>

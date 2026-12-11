@@ -29,17 +29,17 @@ INSERT INTO category (name, departure_city, arrival_city) VALUES
 ('Tana - Mahajanga', 'Antananarivo', 'Mahajanga');
 
 -- Une dizaine de voyages (product).
-INSERT INTO product (category_id, departure_time, price_ariary, seats_total) VALUES
-(1, '2026-12-11 07:00:00', 20000, 16),
-(1, '2026-12-11 14:00:00', 20000, 16),
-(1, '2026-12-13 06:30:00', 20000, 16),
-(2, '2026-12-11 08:00:00', 35000, 18),
-(2, '2026-12-11 15:00:00', 35000, 18),
-(2, '2026-12-13 07:00:00', 35000, 18),
-(3, '2026-12-12 06:30:00', 40000, 16),
-(3, '2026-12-13 08:00:00', 40000, 16),
-(4, '2026-12-12 09:00:00', 50000, 18),
-(4, '2026-12-13 06:00:00', 50000, 18);
+INSERT INTO product (category_id, departure_time, price_ariary, seats_total, low_stock_threshold) VALUES
+(1, '2026-12-10 07:00:00', 20000, 16, 5),
+(1, '2026-12-11 14:00:00', 20000, 16, 5),
+(1, '2026-12-13 06:30:00', 20000, 16, 5),
+(2, '2026-12-11 08:00:00', 35000, 18, 5),
+(2, '2026-12-11 15:00:00', 35000, 18, 5),
+(2, '2026-12-13 07:00:00', 35000, 18, 5),
+(3, '2026-12-12 06:30:00', 40000, 16, 5),
+(3, '2026-12-13 08:00:00', 40000, 3, 5),
+(4, '2026-12-12 09:00:00', 50000, 18, 5),
+(4, '2026-12-13 06:00:00', 50000, 18, 5);
 
 -- Reservations (orders) reparties sur les 7 derniers jours pour le tableau de bord.
 -- total = somme des lignes ci-dessous.
