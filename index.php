@@ -7,11 +7,7 @@ require __DIR__ . '/app/CustomerHelpers.php';
 require __DIR__ . '/app/ProductHelpers.php';
 require __DIR__ . '/app/AuthHelpers.php';
 require __DIR__ . '/app/Flash.php';
-require __DIR__ . '/app/OrderHelpers.php';
-require __DIR__ . '/app/Env.php';
-Env::load(__DIR__ . '/.env');
-require __DIR__ . '/app/Mailer.php';
-require __DIR__ . '/app/TokenHelpers.php';
+
 
 session_start();
 
@@ -368,7 +364,22 @@ Flight::route('POST /inscription', function () {
         ':password_hash' => $hash
     ]);
 
-    set_flash('success', 'Compte cree avec succes. Vous pouvez vous connecter.');
+    // Étape 2 (Midera) : créer un jeton de vérification et envoyer le lien.
+    $newUserId = (int) $pdo->lastInsertId();
+    try {
+        $token = TokenService::create($pdo, $newUserId, 'verify', 60 * 24); // 24h
+        $link = Mailer::appUrl('/verification-email?token=' . urlencode($token));
+        $body = "Bonjour $name,\n\n";
+        $body .= "Merci pour votre inscription. Cliquez sur ce lien pour vérifier votre adresse e-mail :\n";
+        $body .= $link . "\n\n";
+        $body .= "Ce lien expire dans 24 heures et ne peut être utilisé qu'une seule fois.\n";
+        Mailer::send($email, 'Vérification de votre adresse e-mail', $body);
+    } catch (Throwable $e) {
+        app_log('Erreur envoi verification email: ' . $e->getMessage());
+        // On ne bloque pas l'inscription ; l'utilisateur pourra demander un renvoi.
+    }
+
+    set_flash('success', 'Compte créé. Vérifiez votre e-mail (voir var/mails.log en développement) puis connectez-vous.');
     Flight::redirect('/connexion');
 });
 
@@ -388,6 +399,11 @@ Flight::route('POST /connexion', function () {
     $user = $stmt->fetch();
 
     if (!$user || !password_verify($password, $user['password_hash'])) {
+        // Niveau 3 - Etape 3 (Midera) : journaliser la connexion échouée.
+        // IMPORTANT : on ne logue PAS l'e-mail saisi (l'utilisateur peut avoir tapé
+        // son mot de passe dans le champ e-mail par erreur). On enregistre juste le fait.
+        AuditLog::write('login_failed', 'user', $user['id'] ?? null, 'Echec authentification');
+
         Flight::render('login.php', [
             'title' => 'Connexion',
             'error' => "Email ou mot de passe incorrect."
@@ -403,6 +419,8 @@ Flight::route('POST /connexion', function () {
         'email' => $user['email'],
         'role' => $user['role']
     ];
+
+    AuditLog::write('login_success', 'user', (int)$user['id'], 'Connexion réussie');
 
     set_flash('success', 'Connexion reussie.');
     Flight::redirect('/passagers');
@@ -661,6 +679,9 @@ Flight::route('POST /passagers/@id:[0-9]+/supprimer', function ($id) {
                            WHERE id = :id AND deleted_at IS NULL");
     $stmt->execute([':id' => $id]);
 
+    // Niveau 3 - Etape 3 (Midera) : journaliser la suppression logique
+    AuditLog::write('customer_soft_delete', 'customer', (int)$id, 'Suppression logique du passager');
+
     set_flash('success', 'Passager supprime avec succes.');
     Flight::redirect('/passagers');
 });
@@ -691,9 +712,64 @@ Flight::route('POST /deconnexion', function () {
     Flight::redirect('/connexion');
 });
 
+// Midera - Etape 6 : tableau de bord (requêtes + période)
 Flight::route('GET /gestion', function () {
     require_role(['manager', 'admin']);
-    echo '<h1>Espace gestion</h1><p>Page reservee au gestionnaire et a l\'administrateur.</p><p><a href="/">Accueil</a></p>';
+    $pdo = Database::getConnection();
+
+    $period = $_GET['period'] ?? 'today';
+    $allowed = ['today', '7days', '30days'];
+    if (!in_array($period, $allowed, true)) {
+        $period = 'today';
+    }
+
+    // Période choisie
+    if ($period === 'today') {
+        $dateFrom = date('Y-m-d 00:00:00');
+        $periodLabel = "aujourd'hui";
+    } elseif ($period === '7days') {
+        $dateFrom = date('Y-m-d 00:00:00', strtotime('-6 days'));
+        $periodLabel = '7 derniers jours';
+    } else {
+        $dateFrom = date('Y-m-d 00:00:00', strtotime('-29 days'));
+        $periodLabel = '30 derniers jours';
+    }
+    $dateTo = date('Y-m-d 23:59:59');
+
+    // Réservations du jour (non supprimées)
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM orders
+                           WHERE deleted_at IS NULL
+                             AND date(order_date) = date('now')");
+    $stmt->execute();
+    $reservationsToday = (int)$stmt->fetchColumn();
+
+    // Chiffre d'affaires sur la période
+    // On compte seulement les réservations confirmées/validées/livrées (pas draft/pending/cancelled)
+    // et non supprimées, pour ne pas compter des réservations annulées.
+    $stmt = $pdo->prepare("SELECT COALESCE(SUM(ol.seats_reserved * ol.unit_price_ariary), 0)
+                           FROM orders o
+                           JOIN order_line ol ON ol.order_id = o.id
+                           WHERE o.deleted_at IS NULL
+                             AND o.status IN ('confirmed', 'validated', 'delivered')
+                             AND o.order_date BETWEEN :dateFrom AND :dateTo");
+    $stmt->execute([':dateFrom' => $dateFrom, ':dateTo' => $dateTo]);
+    $revenue = (int)$stmt->fetchColumn();
+
+    // Réservations en attente (non supprimées)
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM orders
+                           WHERE deleted_at IS NULL
+                             AND status IN ('pending', 'draft')");
+    $stmt->execute();
+    $pendingCount = (int)$stmt->fetchColumn();
+
+    Flight::render('dashboard.php', [
+        'title' => 'Tableau de bord',
+        'period' => $period,
+        'periodLabel' => $periodLabel,
+        'reservationsToday' => $reservationsToday,
+        'revenue' => $revenue,
+        'pendingCount' => $pendingCount
+    ]);
 });
 
 Flight::route('GET /admin', function () {
@@ -702,564 +778,12 @@ Flight::route('GET /admin', function () {
 });
 
 // =============================
-// Andhy - Niveau 2 Etape 5 : suppression logique des voyages
-// =============================
 
-Flight::route('GET /voyages/@id:[0-9]+/supprimer', function ($id) {
-    require_role(['manager', 'admin']);
-    $pdo = Database::getConnection();
-    $stmt = $pdo->prepare("SELECT id, departure_time FROM product WHERE id = :id AND deleted_at IS NULL");
-    $stmt->execute([':id' => $id]);
-    $product = $stmt->fetch();
-
-    if (!$product) {
-        Flight::response()->status(404);
-        Flight::render('404.php', ['title' => 'Voyage introuvable']);
-        return;
-    }
-
-    Flight::render('voyages_delete.php', [
-        'title' => 'Supprimer le voyage',
-        'product' => $product,
-        'formToken' => create_form_token()
-    ]);
-});
-
-Flight::route('POST /voyages/@id:[0-9]+/supprimer', function ($id) {
-    require_role(['manager', 'admin']);
-    $pdo = Database::getConnection();
-
-    if (!check_form_token($_POST['form_token'] ?? '')) {
-        set_flash('error', "Action invalide ou session expiree. Merci de reessayer.");
-        Flight::redirect('/voyages');
-        return;
-    }
-
-    $stmt = $pdo->prepare("UPDATE product SET deleted_at = CURRENT_TIMESTAMP WHERE id = :id AND deleted_at IS NULL");
-    $stmt->execute([':id' => $id]);
-
-    set_flash('success', 'Voyage supprime (suppression logique).');
-    Flight::redirect('/voyages');
-});
-
-// =============================
-// Andhy - Niveau 2 Etapes 2 et 3 : reservations
-// =============================
-
-// Liste des reservations + recherche (nom passager) + filtres (statut, date, ligne).
-Flight::route('GET /reservations', function () {
-    require_role(['user', 'manager', 'admin']);
-    $pdo = Database::getConnection();
-
-    $q = trim((string)($_GET['q'] ?? ''));
-    $status = (string)($_GET['status'] ?? '');
-    $date = (string)($_GET['date'] ?? '');
-    $line = (string)($_GET['line'] ?? '');
-
-    $where = ["o.deleted_at IS NULL"];
-    $params = [];
-
-    if ($q !== '') {
-        $where[] = "(c.first_name LIKE :q OR c.last_name LIKE :q OR (c.first_name || ' ' || c.last_name) LIKE :q)";
-        $params[':q'] = '%' . $q . '%';
-    }
-    if (in_array($status, reservation_statuses(), true)) {
-        $where[] = "o.status = :status";
-        $params[':status'] = $status;
-    }
-    if ($date !== '' && preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', $date)) {
-        $where[] = "date(o.order_date) = :date";
-        $params[':date'] = $date;
-    }
-    if ($line !== '' && ctype_digit($line)) {
-        $where[] = "o.id IN (SELECT ol.order_id FROM order_line ol JOIN product p2 ON p2.id = ol.product_id WHERE p2.category_id = :line)";
-        $params[':line'] = (int)$line;
-    }
-
-    $sql = "SELECT o.id, o.order_date, o.status, o.total,
-                   c.first_name, c.last_name, c.phone,
-                   COUNT(ol2.id) AS lines_count
-            FROM orders o
-            JOIN customer c ON c.id = o.customer_id
-            LEFT JOIN order_line ol2 ON ol2.order_id = o.id
-            WHERE " . implode(' AND ', $where) . "
-            GROUP BY o.id
-            ORDER BY o.order_date DESC, o.id DESC";
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute($params);
-    $reservations = $stmt->fetchAll();
-
-    $categories = $pdo->query("SELECT id, name FROM category WHERE deleted_at IS NULL ORDER BY name ASC")->fetchAll();
-
-    Flight::render('reservations_list.php', [
-        'title' => 'Reservations',
-        'reservations' => $reservations,
-        'categories' => $categories,
-        'q' => $q,
-        'status' => $status,
-        'date' => $date,
-        'line' => $line
-    ]);
-});
-
-// Formulaire de creation d'une reservation multi-lignes.
-Flight::route('GET /reservations/nouveau', function () {
-    require_role(['user', 'manager', 'admin']);
-    $pdo = Database::getConnection();
-    $data = reservation_form_data($pdo);
-
-    Flight::render('reservation_form.php', [
-        'title' => 'Nouvelle reservation',
-        'customers' => $data['customers'],
-        'products' => $data['products'],
-        'errors' => [],
-        'old' => ['customer_id' => '', 'lines' => [['product_id' => '', 'quantity' => '1']]],
-        'formToken' => create_form_token()
-    ]);
-});
-
-// Traitement creation reservation : prix copie + total recalcule en PHP dans une transaction.
-Flight::route('POST /reservations', function () {
-    require_role(['user', 'manager', 'admin']);
-    $pdo = Database::getConnection();
-    $data = reservation_form_data($pdo);
-
-    $customerId = trim((string)($_POST['customer_id'] ?? ''));
-    $productIds = $_POST['product_id'] ?? [];
-    $quantities = $_POST['quantity'] ?? [];
-
-    $errors = [];
-    if (!check_form_token($_POST['form_token'] ?? '')) {
-        $errors['form_token'] = "Le formulaire a deja ete envoye ou la session a expire. Merci de reessayer.";
-    }
-
-    if ($customerId === '' || !ctype_digit($customerId)) {
-        $errors['customer_id'] = "Le passager est obligatoire.";
-    } else {
-        $check = $pdo->prepare("SELECT id FROM customer WHERE id = :id AND deleted_at IS NULL");
-        $check->execute([':id' => (int)$customerId]);
-        if (!$check->fetch()) {
-            $errors['customer_id'] = "Le passager choisi n'existe pas.";
-        }
-    }
-
-    $productsById = [];
-    foreach ($data['products'] as $prod) {
-        $productsById[(int)$prod['id']] = $prod;
-    }
-
-    $lines = [];
-    $aggregate = []; // product_id => quantite cumulee (pour verifier les places)
-
-    if (!is_array($productIds) || !is_array($quantities) || count($productIds) === 0) {
-        $errors['lines'] = "Ajoutez au moins une ligne de reservation.";
-    } else {
-        foreach ($productIds as $i => $pid) {
-            $pid = trim((string)$pid);
-            $qty = trim((string)($quantities[$i] ?? ''));
-            if ($pid === '' && $qty === '') {
-                continue; // ligne vide ignoree
-            }
-            if ($pid === '' || !ctype_digit($pid) || !isset($productsById[(int)$pid])) {
-                $errors['lines'] = "Une ligne contient un voyage invalide.";
-                break;
-            }
-            if ($qty === '' || !ctype_digit($qty) || (int)$qty <= 0) {
-                $errors['lines'] = "Chaque quantite doit etre un entier superieur a 0.";
-                break;
-            }
-            $lines[] = ['product_id' => (int)$pid, 'quantity' => (int)$qty];
-            $aggregate[(int)$pid] = ($aggregate[(int)$pid] ?? 0) + (int)$qty;
-        }
-    }
-
-    if (empty($lines) && !isset($errors['lines'])) {
-        $errors['lines'] = "Ajoutez au moins une ligne de reservation.";
-    }
-
-    // Refuser une quantite superieure aux places disponibles.
-    if (empty($errors)) {
-        foreach ($aggregate as $pid => $qty) {
-            $available = (int)$productsById[$pid]['seats_available'];
-            if ($qty > $available) {
-                $label = $productsById[$pid]['line_name'] . ' (' . $productsById[$pid]['departure_time'] . ')';
-                $errors['lines'] = "Pas assez de places pour " . $label . " : " . $available . " place(s) restante(s).";
-                break;
-            }
-        }
-    }
-
-    $old = [
-        'customer_id' => $customerId,
-        'lines' => $lines ?: [['product_id' => '', 'quantity' => '1']]
-    ];
-
-    if (!empty($errors)) {
-        Flight::render('reservation_form.php', [
-            'title' => 'Nouvelle reservation',
-            'customers' => $data['customers'],
-            'products' => $data['products'],
-            'errors' => $errors,
-            'old' => $old,
-            'formToken' => create_form_token()
         ]);
         return;
     }
 
-    // Transaction : soit toutes les lignes sont ecrites, soit aucune.
-    try {
-        $pdo->beginTransaction();
 
-        $stmtOrder = $pdo->prepare("INSERT INTO orders (customer_id, user_id, status, total)
-                                    VALUES (:customer_id, :user_id, 'draft', 0)");
-        $stmtOrder->execute([
-            ':customer_id' => (int)$customerId,
-            ':user_id' => (int)(current_user()['id'] ?? 0)
-        ]);
-        $orderId = (int)$pdo->lastInsertId();
-
-        // Le prix unitaire est copie depuis le voyage au moment de la reservation.
-        $stmtProduct = $pdo->prepare("SELECT price_ariary FROM product WHERE id = :id AND deleted_at IS NULL");
-        $stmtLine = $pdo->prepare("INSERT INTO order_line (order_id, product_id, seats_reserved, unit_price_ariary)
-                                   VALUES (:order_id, :product_id, :quantity, :unit_price)");
-        $stmtTotal = $pdo->prepare("UPDATE orders SET total = :total WHERE id = :id");
-
-        $total = 0;
-        foreach ($lines as $line) {
-            $stmtProduct->execute([':id' => $line['product_id']]);
-            $unitPrice = (int)$stmtProduct->fetchColumn();
-            if ($unitPrice <= 0) {
-                throw new RuntimeException("Voyage introuvable pour la ligne.");
-            }
-            $stmtLine->execute([
-                ':order_id' => $orderId,
-                ':product_id' => $line['product_id'],
-                ':quantity' => $line['quantity'],
-                ':unit_price' => $unitPrice
-            ]);
-            $total += $line['quantity'] * $unitPrice;
-        }
-
-        $stmtTotal->execute([':total' => $total, ':id' => $orderId]);
-
-        $pdo->commit();
-    } catch (Throwable $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-        $errors['global'] = "Impossible d'enregistrer la reservation. Merci de reessayer.";
-        Flight::render('reservation_form.php', [
-            'title' => 'Nouvelle reservation',
-            'customers' => $data['customers'],
-            'products' => $data['products'],
-            'errors' => $errors,
-            'old' => $old,
-            'formToken' => create_form_token()
-        ]);
-        return;
-    }
-
-    set_flash('success', 'Reservation creee avec succes.');
-    Flight::redirect('/reservations/' . $orderId);
-});
-
-// Detail d'une reservation (une seule requete avec jointure pour les lignes).
-Flight::route('GET /reservations/@id:[0-9]+', function ($id) {
-    require_role(['user', 'manager', 'admin']);
-    $pdo = Database::getConnection();
-
-    $stmt = $pdo->prepare("SELECT o.id, o.order_date, o.status, o.total,
-                                  c.first_name, c.last_name, c.phone, c.email
-                           FROM orders o
-                           JOIN customer c ON c.id = o.customer_id
-                           WHERE o.id = :id AND o.deleted_at IS NULL");
-    $stmt->execute([':id' => $id]);
-    $order = $stmt->fetch();
-
-    if (!$order) {
-        Flight::response()->status(404);
-        Flight::render('404.php', ['title' => 'Reservation introuvable']);
-        return;
-    }
-
-    $stmt2 = $pdo->prepare("SELECT ol.seats_reserved, ol.unit_price_ariary,
-                                   p.departure_time, c.name AS line_name
-                            FROM order_line ol
-                            JOIN product p ON p.id = ol.product_id
-                            JOIN category c ON c.id = p.category_id
-                            WHERE ol.order_id = :id
-                            ORDER BY ol.id ASC");
-    $stmt2->execute([':id' => $id]);
-    $lines = $stmt2->fetchAll();
-
-    Flight::render('reservation_show.php', [
-        'title' => 'Reservation',
-        'order' => $order,
-        'lines' => $lines
-    ]);
-});
-
-// =============================
-// Andhy - Niveau 2 Etape 6 : tableau de bord + graphique
-// =============================
-
-Flight::route('GET /tableau-bord', function () {
-    require_role(['manager', 'admin']);
-    $pdo = Database::getConnection();
-
-    $period = (string)($_GET['periode'] ?? '7');
-    if (!in_array($period, ['today', '7', '30'], true)) {
-        $period = '7';
-    }
-    $days = $period === 'today' ? 1 : (int)$period;
-    $offset = $days - 1;
-
-    $startStmt = $pdo->prepare("SELECT date('now', :off) AS start_date, date('now') AS today");
-    $startStmt->execute([':off' => '-' . $offset . ' day']);
-    $range = $startStmt->fetch();
-    $startDate = $range['start_date'];
-    $todayDate = $range['today'];
-
-    // CA : memes conditions que les listes (non supprime + statuts comptes).
-    $caStmt = $pdo->prepare("SELECT COALESCE(SUM(total), 0) FROM orders
-                             WHERE deleted_at IS NULL
-                               AND status IN ('validated','delivered')
-                               AND date(order_date) >= :start");
-    $caStmt->execute([':start' => $startDate]);
-    $revenue = (int)$caStmt->fetchColumn();
-
-    $todayStmt = $pdo->prepare("SELECT COUNT(*) FROM orders WHERE deleted_at IS NULL AND date(order_date) = :today");
-    $todayStmt->execute([':today' => $todayDate]);
-    $ordersToday = (int)$todayStmt->fetchColumn();
-
-    $pending = (int)$pdo->query("SELECT COUNT(*) FROM orders WHERE deleted_at IS NULL AND status = 'draft'")->fetchColumn();
-
-    $evoStmt = $pdo->prepare("SELECT date(order_date) AS d, COALESCE(SUM(total), 0) AS ca
-                              FROM orders
-                              WHERE deleted_at IS NULL
-                                AND status IN ('validated','delivered')
-                                AND date(order_date) >= :start
-                              GROUP BY date(order_date)");
-    $evoStmt->execute([':start' => $startDate]);
-    $byDay = [];
-    foreach ($evoStmt->fetchAll() as $row) {
-        $byDay[$row['d']] = (int)$row['ca'];
-    }
-
-    $labels = [];
-    $values = [];
-    for ($i = 0; $i < $days; $i++) {
-        $d = date('Y-m-d', strtotime($startDate . ' +' . $i . ' day'));
-        $labels[] = date('d/m', strtotime($d));
-        $values[] = $byDay[$d] ?? 0;
-    }
-
-    Flight::render('dashboard.php', [
-        'title' => 'Tableau de bord',
-        'period' => $period,
-        'revenue' => $revenue,
-        'ordersToday' => $ordersToday,
-        'pending' => $pending,
-        'labels' => json_encode($labels),
-        'values' => json_encode($values)
-    ]);
-});
-
-// =============================
-// Andhy - Niveau 2 Etape 7 : profil et parametres
-// =============================
-
-Flight::route('GET /profil', function () {
-    require_login();
-    $pdo = Database::getConnection();
-    $stmt = $pdo->prepare("SELECT id, name, email, pending_email, role FROM user WHERE id = :id AND deleted_at IS NULL");
-    $stmt->execute([':id' => current_user()['id']]);
-    $profile = $stmt->fetch();
-
-    Flight::render('profile.php', [
-        'title' => 'Mon profil',
-        'profile' => $profile,
-        'infoErrors' => [],
-        'passwordErrors' => [],
-        'formTokenInfo' => create_form_token('profile_token'),
-        'formTokenPassword' => create_form_token('password_token')
-    ]);
-});
-
-Flight::route('POST /profil', function () {
-    require_login();
-    $pdo = Database::getConnection();
-    $userId = (int)current_user()['id'];
-
-    $stmt = $pdo->prepare("SELECT id, name, email, pending_email, role FROM user WHERE id = :id AND deleted_at IS NULL");
-    $stmt->execute([':id' => $userId]);
-    $profile = $stmt->fetch();
-
-    $errors = [];
-    if (!check_form_token($_POST['form_token'] ?? '', 'profile_token')) {
-        $errors['form_token'] = "Formulaire deja envoye ou session expiree.";
-    }
-
-    // Liste blanche : on ne lit que name et email (jamais role).
-    $name = trim((string)($_POST['name'] ?? ''));
-    $email = trim((string)($_POST['email'] ?? ''));
-
-    if ($name === '') {
-        $errors['name'] = "Le nom est obligatoire.";
-    }
-    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $errors['email'] = "L'email n'est pas valide.";
-    }
-
-    // L'email doit rester unique (emails actuels + emails en attente).
-    if (empty($errors) && $email !== $profile['email']) {
-        $dup = $pdo->prepare("SELECT id FROM user WHERE (email = :email OR pending_email = :email) AND id <> :id");
-        $dup->execute([':email' => $email, ':id' => $userId]);
-        if ($dup->fetch()) {
-            $errors['email'] = "Cet email est deja utilise.";
-        }
-    }
-
-    if (!empty($errors)) {
-        Flight::render('profile.php', [
-            'title' => 'Mon profil',
-            'profile' => array_merge($profile, ['name' => $name, 'email' => $email]),
-            'infoErrors' => $errors,
-            'passwordErrors' => [],
-            'formTokenInfo' => create_form_token('profile_token'),
-            'formTokenPassword' => create_form_token('password_token')
-        ]);
-        return;
-    }
-
-    // Le nom est mis a jour tout de suite.
-    // L'email n'est PAS remplace tout de suite : on l'enregistre dans pending_email,
-    // puis on envoie un lien de confirmation a la NOUVELLE adresse.
-    if ($email === $profile['email']) {
-        $upd = $pdo->prepare("UPDATE user SET name = :name WHERE id = :id");
-        $upd->execute([':name' => $name, ':id' => $userId]);
-        $_SESSION['user']['name'] = $name;
-        set_flash('success', 'Profil mis a jour.');
-        Flight::redirect('/profil');
-        return;
-    }
-
-    $upd = $pdo->prepare("UPDATE user SET name = :name, pending_email = :pending WHERE id = :id");
-    $upd->execute([':name' => $name, ':pending' => $email, ':id' => $userId]);
-    $_SESSION['user']['name'] = $name;
-
-    // Ancien jeton email_change invalide, puis nouveau jeton cree.
-    invalidate_user_tokens($pdo, $userId, 'email_change');
-    $raw = create_user_token($pdo, $userId, 'email_change', 60);
-    $baseUrl = rtrim((string) env('APP_URL', 'http://localhost:8000'), '/');
-    $link = $baseUrl . '/profil/email/confirmer?token=' . urlencode($raw);
-
-    $body = "Bonjour,\n\n";
-    $body .= "Confirmez votre nouvelle adresse email en ouvrant ce lien (valable 60 minutes) :\n";
-    $body .= $link . "\n\n";
-    $body .= "Si vous n'etes pas a l'origine de cette demande, ignorez cet email.";
-    Mailer::send($email, 'Confirmez votre nouvelle adresse email', $body);
-
-    set_flash('success', "Nom mis a jour. Un email de confirmation a ete envoye a la nouvelle adresse.");
-    Flight::redirect('/profil');
-});
-
-// Confirmation du changement d'email (clic sur le lien envoye a la nouvelle adresse).
-Flight::route('GET /profil/email/confirmer', function () {
-    require_login();
-    $pdo = Database::getConnection();
-    $userId = (int) current_user()['id'];
-    $raw = (string) ($_GET['token'] ?? '');
-
-    $token = ($raw !== '') ? find_user_token($pdo, $raw, 'email_change') : null;
-
-    // Le jeton doit appartenir a l'utilisateur connecte.
-    if (!$token || (int) $token['user_id'] !== $userId) {
-        set_flash('error', "Lien de confirmation invalide, expire ou deja utilise.");
-        Flight::redirect('/profil');
-        return;
-    }
-
-    $stmt = $pdo->prepare("SELECT email, pending_email FROM user WHERE id = :id AND deleted_at IS NULL");
-    $stmt->execute([':id' => $userId]);
-    $row = $stmt->fetch();
-
-    if (!$row || empty($row['pending_email'])) {
-        consume_user_token($pdo, (int) $token['id']);
-        set_flash('error', "Aucun changement d'adresse en attente.");
-        Flight::redirect('/profil');
-        return;
-    }
-
-    // Verification finale : la nouvelle adresse ne doit pas avoir ete prise entre-temps.
-    $dup = $pdo->prepare("SELECT id FROM user WHERE email = :email AND id <> :id");
-    $dup->execute([':email' => $row['pending_email'], ':id' => $userId]);
-    if ($dup->fetch()) {
-        consume_user_token($pdo, (int) $token['id']);
-        set_flash('error', "Cette adresse est deja utilisee par un autre compte.");
-        Flight::redirect('/profil');
-        return;
-    }
-
-    // On ne remplace l'ancienne adresse qu'ici, apres clic sur le lien.
-    $upd = $pdo->prepare("UPDATE user SET email = :email, pending_email = NULL WHERE id = :id");
-    $upd->execute([':email' => $row['pending_email'], ':id' => $userId]);
-
-    consume_user_token($pdo, (int) $token['id']);
-    invalidate_user_tokens($pdo, $userId, 'email_change');
-
-    $_SESSION['user']['email'] = $row['pending_email'];
-
-    set_flash('success', "Adresse email confirmee et mise a jour.");
-    Flight::redirect('/profil');
-});
-
-Flight::route('POST /profil/mot-de-passe', function () {
-    require_login();
-    $pdo = Database::getConnection();
-    $userId = (int)current_user()['id'];
-
-    $stmt = $pdo->prepare("SELECT id, name, email, role, password_hash FROM user WHERE id = :id AND deleted_at IS NULL");
-    $stmt->execute([':id' => $userId]);
-    $profile = $stmt->fetch();
-
-    $errors = [];
-    if (!check_form_token($_POST['form_token'] ?? '', 'password_token')) {
-        $errors['form_token'] = "Formulaire deja envoye ou session expiree.";
-    }
-
-    $old = (string)($_POST['old_password'] ?? '');
-    $new = (string)($_POST['new_password'] ?? '');
-    $confirm = (string)($_POST['confirm_password'] ?? '');
-
-    // L'ancien mot de passe est verifie : modif sensible.
-    if ($old === '' || !password_verify($old, $profile['password_hash'])) {
-        $errors['old_password'] = "L'ancien mot de passe est incorrect.";
-    }
-    if (strlen($new) < 6) {
-        $errors['new_password'] = "Le nouveau mot de passe doit contenir au moins 6 caracteres.";
-    }
-    if ($new !== $confirm) {
-        $errors['confirm_password'] = "La confirmation ne correspond pas.";
-    }
-
-    if (!empty($errors)) {
-        Flight::render('profile.php', [
-            'title' => 'Mon profil',
-            'profile' => $profile,
-            'infoErrors' => [],
-            'passwordErrors' => $errors,
-            'formTokenInfo' => create_form_token('profile_token'),
-            'formTokenPassword' => create_form_token('password_token')
-        ]);
-        return;
-    }
-
-    $upd = $pdo->prepare("UPDATE user SET password_hash = :hash WHERE id = :id");
-    $upd->execute([':hash' => password_hash($new, PASSWORD_DEFAULT), ':id' => $userId]);
-
-    set_flash('success', 'Mot de passe modifie avec succes.');
-    Flight::redirect('/profil');
 });
 
 Flight::map('notFound', function () {

@@ -4,6 +4,4 @@ vendor/
 *.pdf
 database/*.sqlite
 
-# Fichiers generees en developpement (emails simules).
-var/*
-!var/.gitkeep
+

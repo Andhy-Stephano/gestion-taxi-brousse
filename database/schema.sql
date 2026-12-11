@@ -4,6 +4,9 @@
 
 PRAGMA foreign_keys = ON;
 
+DROP TABLE IF EXISTS order_status_history;
+DROP TABLE IF EXISTS audit_log;
+DROP TABLE IF EXISTS auth_token;
 DROP TABLE IF EXISTS order_line;
 DROP TABLE IF EXISTS orders;
 DROP TABLE IF EXISTS product;
@@ -20,6 +23,8 @@ CREATE TABLE user (
     pending_email TEXT NULL,
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('user', 'manager', 'admin')),
+    email_verified_at TEXT NULL, -- Niveau 3 (Midera étape 2) : date de vérification e-mail
+    pending_email TEXT NULL,     -- Niveau 3 (Andhy étape 2) : nouvelle adresse en attente
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted_at TEXT NULL
 );
@@ -102,9 +107,4 @@ CREATE TABLE order_line (
     FOREIGN KEY (product_id) REFERENCES product(id)
 );
 
--- Index utiles pour les listes, la recherche et les places disponibles.
-CREATE INDEX idx_product_category ON product(category_id);
-CREATE INDEX idx_orders_customer ON orders(customer_id);
-CREATE INDEX idx_orders_date ON orders(order_date);
-CREATE INDEX idx_order_line_order ON order_line(order_id);
-CREATE INDEX idx_order_line_product ON order_line(product_id);
+

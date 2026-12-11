@@ -1,9 +1,12 @@
 ﻿<?php
 $title = $title ?? 'Fiche passager';
 require __DIR__ . '/partials/header.php';
+$currentUser = $_SESSION['user'] ?? null;
+$isAdmin = ($currentUser['role'] ?? '') === 'admin';
 ?>
 <div class="page-head">
     <div>
+        <p class="muted"><a href="/">Accueil</a> / <a href="/passagers">Passagers</a> / Fiche passager</p>
         <h1>Fiche passager</h1>
         <p class="muted">Informations et reservations du passager.</p>
     </div>
@@ -11,6 +14,9 @@ require __DIR__ . '/partials/header.php';
         <a class="btn btn-secondary" href="/passagers">Retour</a>
         <a class="btn" href="/passagers/<?= urlencode((string)$customer['id']) ?>/modifier">Modifier</a>
         <a class="btn btn-danger" href="/passagers/<?= urlencode((string)$customer['id']) ?>/supprimer">Supprimer</a>
+        <?php if ($isAdmin): ?>
+            <a class="btn btn-danger" href="/passagers/<?= urlencode((string)$customer['id']) ?>/supprimer-definitif">Supprimer définitivement</a>
+        <?php endif; ?>
     </div>
 </div>
 
