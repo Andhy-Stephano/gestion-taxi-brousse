@@ -1,37 +1,36 @@
 <?php
 // app/CustomerHelpers.php
-// Fonctions utilitaires pour les formulaires passager (Midera).
+// Fonctions utilitaires pour les formulaires passager.
 
-// Crée un token de formulaire et le stocke en session.
-function create_form_token(): string
+// Cree un token de formulaire et le stocke en session (protection double envoi).
+function create_form_token(string $key = 'form_token'): string
 {
-    // random_bytes(32) génère 32 octets aléatoires.
-    // bin2hex(...) convertit ces octets en texte (hexadécimal).
+    // random_bytes(32) genere 32 octets aleatoires, bin2hex les convertit en texte.
     $token = bin2hex(random_bytes(32));
-    $_SESSION['form_token'] = $token;
+    $_SESSION[$key] = $token;
     return $token;
 }
 
-// Vérifie le token envoyé par le formulaire.
-function check_form_token(string $token): bool
+// Verifie le token envoye par le formulaire.
+function check_form_token(string $token, string $key = 'form_token'): bool
 {
-    $sessionToken = $_SESSION['form_token'] ?? '';
+    $sessionToken = $_SESSION[$key] ?? '';
 
-    // Si un des deux est vide, le token est invalide.
     if ($token === '' || $sessionToken === '') {
         return false;
     }
 
-    // hash_equals compare deux chaînes de manière sûre.
+    // hash_equals compare deux chaines de maniere sure (evite les attaques de timing).
     $isValid = hash_equals($sessionToken, $token);
 
-    // On supprime le token après vérification (anti double envoi).
-    unset($_SESSION['form_token']);
+    // On supprime le token apres verification (anti double envoi).
+    unset($_SESSION[$key]);
 
     return $isValid;
 }
 
-// Valide les données du passager. Retourne un tableau d'erreurs.
+// Valide les donnees du passager.
+// Retourne un tableau associatif : champ => message d'erreur (vide si tout est bon).
 function validate_customer_input(array $data): array
 {
     $errors = [];
@@ -42,24 +41,23 @@ function validate_customer_input(array $data): array
     $email = trim($data['email'] ?? '');
 
     if ($firstName === '') {
-        $errors[] = "Le prénom est obligatoire.";
+        $errors['first_name'] = "Le prenom est obligatoire.";
     }
 
     if ($lastName === '') {
-        $errors[] = "Le nom est obligatoire.";
+        $errors['last_name'] = "Le nom est obligatoire.";
     }
 
     if ($phone === '') {
-        $errors[] = "Le téléphone est obligatoire.";
+        $errors['phone'] = "Le telephone est obligatoire.";
     } elseif (!preg_match('/^03[0-9]{8}$/', $phone)) {
-        // preg_match vérifie si le texte correspond au format attendu.
-        // ^ début, 03 fixe, [0-9]{8} = 8 chiffres, $ fin.
-        $errors[] = "Le téléphone doit être un numéro malgache valide (exemple : 0341200001).";
+        // ^ debut, 03 fixe, [0-9]{8} = 8 chiffres, $ fin.
+        $errors['phone'] = "Le telephone doit etre un numero malgache valide (exemple : 0341200001).";
     }
 
     if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        // filter_var avec FILTER_VALIDATE_EMAIL vérifie le format email.
-        $errors[] = "L'adresse email n'est pas valide.";
+        // filter_var + FILTER_VALIDATE_EMAIL verifie le format email.
+        $errors['email'] = "L'adresse email n'est pas valide.";
     }
 
     return $errors;

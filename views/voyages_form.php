@@ -10,14 +10,14 @@ require __DIR__ . '/partials/header.php';
         <p class="muted">Renseigner les informations du voyage.</p>
     </div>
     <div>
-        <a class="btn secondary" href="/voyages">Retour à la liste</a>
+        <a class="btn btn-secondary" href="/voyages">Retour a la liste</a>
     </div>
 </div>
 
 <?php require __DIR__ . '/_flash.php'; ?>
 
 <?php if (!empty($errors)): ?>
-    <div class="flash error">
+    <div class="alert alert-error">
         <p><strong>Veuillez corriger les erreurs :</strong></p>
         <ul>
             <?php foreach ($errors as $error): ?>
@@ -31,38 +31,37 @@ require __DIR__ . '/partials/header.php';
     <form method="POST" action="<?= htmlspecialchars($action) ?>">
         <input type="hidden" name="form_token" value="<?= htmlspecialchars($formToken) ?>">
 
-        <p>
-            <label for="category_id">Ligne</label><br>
-            <select id="category_id" name="category_id" required>
-                <option value="">-- Choisir une ligne --</option>
-                <?php foreach ($categories as $cat): ?>
-                    <option value="<?= htmlspecialchars((string)$cat['id']) ?>"
-                        <?= ((string)($product['category_id'] ?? '') === (string)$cat['id']) ? 'selected' : '' ?>>
-                        <?= htmlspecialchars($cat['name']) ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
-        </p>
+        <label for="category_id">Ligne</label>
+        <select id="category_id" name="category_id" required>
+            <option value="">-- Choisir une ligne --</option>
+            <?php foreach ($categories as $cat): ?>
+                <option value="<?= htmlspecialchars((string)$cat['id']) ?>"
+                    <?= ((string)($product['category_id'] ?? '') === (string)$cat['id']) ? 'selected' : '' ?>>
+                    <?= htmlspecialchars($cat['name']) ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
+        <?php if (!empty($errors['category_id'])): ?><p class="field-error"><?= htmlspecialchars($errors['category_id']) ?></p><?php endif; ?>
 
-        <p>
-            <label for="departure_time">Date et heure de départ</label><br>
-            <input type="datetime-local" id="departure_time" name="departure_time"
-                   value="<?= htmlspecialchars($product['departure_time'] ?? '') ?>" required>
-        </p>
+        <label for="departure_time">Date et heure de depart</label>
+        <input type="datetime-local" id="departure_time" name="departure_time"
+               value="<?= htmlspecialchars($product['departure_time'] ?? '') ?>" required>
+        <?php if (!empty($errors['departure_time'])): ?><p class="field-error"><?= htmlspecialchars($errors['departure_time']) ?></p><?php endif; ?>
 
-        <p>
-            <label for="price_ariary">Prix (Ar)</label><br>
-            <input type="number" id="price_ariary" name="price_ariary" min="1" step="1"
-                   value="<?= htmlspecialchars((string)($product['price_ariary'] ?? '')) ?>" required>
-        </p>
+        <label for="price_ariary">Prix (Ar)</label>
+        <input type="number" id="price_ariary" name="price_ariary" min="1" step="1"
+               value="<?= htmlspecialchars((string)($product['price_ariary'] ?? '')) ?>" required>
+        <?php if (!empty($errors['price_ariary'])): ?><p class="field-error"><?= htmlspecialchars($errors['price_ariary']) ?></p><?php endif; ?>
 
-        <p>
-            <label for="seats_total">Places disponibles</label><br>
-            <input type="number" id="seats_total" name="seats_total" min="1" step="1"
-                   value="<?= htmlspecialchars((string)($product['seats_total'] ?? '')) ?>" required>
-        </p>
+        <label for="seats_total">Places disponibles</label>
+        <input type="number" id="seats_total" name="seats_total" min="0" step="1"
+               value="<?= htmlspecialchars((string)($product['seats_total'] ?? '')) ?>" required>
+        <?php if (!empty($errors['seats_total'])): ?><p class="field-error"><?= htmlspecialchars($errors['seats_total']) ?></p><?php endif; ?>
 
-        <button class="btn" type="submit">Enregistrer</button>
+        <div class="actions-row">
+            <button class="btn js-submit" type="submit">Enregistrer</button>
+            <a class="btn btn-secondary" href="/voyages">Annuler</a>
+        </div>
     </form>
 </div>
 
