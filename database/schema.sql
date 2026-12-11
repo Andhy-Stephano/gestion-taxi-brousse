@@ -44,30 +44,36 @@ CREATE TABLE category (
 );
 
 -- Table des voyages (un voyage appartient a une ligne).
+-- price_ariary = prix du billet (doit etre > 0).
+-- seats_total = stock / nombre de places disponibles (peut etre 0 si complet).
 CREATE TABLE product (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     category_id INTEGER NOT NULL,
     departure_time TEXT NOT NULL,
     price_ariary INTEGER NOT NULL CHECK (price_ariary > 0),
-    seats_total INTEGER NOT NULL CHECK (seats_total > 0),
+    seats_total INTEGER NOT NULL CHECK (seats_total >= 0),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted_at TEXT NULL,
     FOREIGN KEY (category_id) REFERENCES category(id)
 );
 
 -- Table des reservations (une reservation appartient a un passager).
+-- total = somme des lignes (calculee en PHP, prix * quantite).
 CREATE TABLE orders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     customer_id INTEGER NOT NULL,
     user_id INTEGER NOT NULL,
     order_date TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'cancelled')),
+    status TEXT NOT NULL DEFAULT 'draft'
+        CHECK (status IN ('draft', 'validated', 'delivered', 'cancelled')),
+    total INTEGER NOT NULL DEFAULT 0 CHECK (total >= 0),
     deleted_at TEXT NULL,
     FOREIGN KEY (customer_id) REFERENCES customer(id),
     FOREIGN KEY (user_id) REFERENCES user(id)
 );
 
 -- Table des lignes de reservation (places reservees sur un voyage).
+-- seats_reserved = quantite (quantity), unit_price_ariary = prix unitaire copie (unit_price).
 CREATE TABLE order_line (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     order_id INTEGER NOT NULL,
@@ -77,3 +83,10 @@ CREATE TABLE order_line (
     FOREIGN KEY (order_id) REFERENCES orders(id),
     FOREIGN KEY (product_id) REFERENCES product(id)
 );
+
+-- Index utiles pour les listes, la recherche et les places disponibles.
+CREATE INDEX idx_product_category ON product(category_id);
+CREATE INDEX idx_orders_customer ON orders(customer_id);
+CREATE INDEX idx_orders_date ON orders(order_date);
+CREATE INDEX idx_order_line_order ON order_line(order_id);
+CREATE INDEX idx_order_line_product ON order_line(product_id);

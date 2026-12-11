@@ -27,19 +27,23 @@ require __DIR__ . '/partials/header.php';
 
         <label for="first_name">Prenom</label>
         <input type="text" id="first_name" name="first_name" value="<?= htmlspecialchars($customer['first_name'] ?? '') ?>" required>
+        <?php if (!empty($errors['first_name'])): ?><p class="field-error"><?= htmlspecialchars($errors['first_name']) ?></p><?php endif; ?>
 
         <label for="last_name">Nom</label>
         <input type="text" id="last_name" name="last_name" value="<?= htmlspecialchars($customer['last_name'] ?? '') ?>" required>
+        <?php if (!empty($errors['last_name'])): ?><p class="field-error"><?= htmlspecialchars($errors['last_name']) ?></p><?php endif; ?>
 
         <label for="phone">Telephone</label>
         <input type="text" id="phone" name="phone" value="<?= htmlspecialchars($customer['phone'] ?? '') ?>" required>
         <p class="muted">Exemple : 0341200001</p>
+        <?php if (!empty($errors['phone'])): ?><p class="field-error"><?= htmlspecialchars($errors['phone']) ?></p><?php endif; ?>
 
         <label for="email">Email (optionnel)</label>
         <input type="email" id="email" name="email" value="<?= htmlspecialchars($customer['email'] ?? '') ?>">
+        <?php if (!empty($errors['email'])): ?><p class="field-error"><?= htmlspecialchars($errors['email']) ?></p><?php endif; ?>
 
         <div class="actions-row">
-            <button type="submit" class="btn">Enregistrer</button>
+            <button type="submit" class="btn js-submit">Enregistrer</button>
             <a class="btn btn-secondary" href="/passagers">Annuler</a>
         </div>
     </form>

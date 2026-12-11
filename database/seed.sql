@@ -1,6 +1,8 @@
-﻿-- Seed compatible avec database/schema.sql
+﻿-- database/seed.sql
+-- Donnees de demonstration compatibles avec database/schema.sql.
 PRAGMA foreign_keys = ON;
 
+-- Comptes de demonstration (mots de passe : admin123, manager123, guichet123).
 INSERT INTO user (name, email, password_hash, role) VALUES
 ('Solo Admin', 'admin@taxi.mg', '$2y$10$00qNyxlSL99ddOPvhXWqGeR4rAi1uMGHmCIRsHtZkaupaVBaa.N7m', 'admin'),
 ('Hery Manager', 'manager@taxi.mg', '$2y$10$3KdWpuIdrrKxAFVSoNqUiOJanR.Zm5SupRljDgM1vuYikhIMNIcWa', 'manager'),
@@ -19,25 +21,49 @@ INSERT INTO customer (first_name, last_name, phone, email) VALUES
 ('Koto', 'Rakotomalala', '0321200009', 'koto.rakotomalala@example.com'),
 ('Aina', 'Ratsimba', '0341200010', 'aina.ratsimba@example.com');
 
+-- 4 lignes (category).
 INSERT INTO category (name, departure_city, arrival_city) VALUES
 ('Tana - Antsirabe', 'Antananarivo', 'Antsirabe'),
 ('Tana - Toamasina', 'Antananarivo', 'Toamasina'),
 ('Tana - Fianarantsoa', 'Antananarivo', 'Fianarantsoa'),
 ('Tana - Mahajanga', 'Antananarivo', 'Mahajanga');
 
+-- Une dizaine de voyages (product).
 INSERT INTO product (category_id, departure_time, price_ariary, seats_total) VALUES
-(1, '2026-12-10 07:00:00', 20000, 16),
-(1, '2026-12-10 14:00:00', 20000, 16),
-(2, '2026-12-10 08:00:00', 35000, 18),
-(3, '2026-12-11 06:30:00', 40000, 16),
-(4, '2026-12-11 09:00:00', 50000, 18);
+(1, '2026-12-11 07:00:00', 20000, 16),
+(1, '2026-12-11 14:00:00', 20000, 16),
+(1, '2026-12-13 06:30:00', 20000, 16),
+(2, '2026-12-11 08:00:00', 35000, 18),
+(2, '2026-12-11 15:00:00', 35000, 18),
+(2, '2026-12-13 07:00:00', 35000, 18),
+(3, '2026-12-12 06:30:00', 40000, 16),
+(3, '2026-12-13 08:00:00', 40000, 16),
+(4, '2026-12-12 09:00:00', 50000, 18),
+(4, '2026-12-13 06:00:00', 50000, 18);
 
-INSERT INTO orders (customer_id, user_id, status, order_date) VALUES
-(1, 3, 'confirmed', '2026-12-07 09:00:00'),
-(2, 3, 'confirmed', '2026-12-07 09:30:00'),
-(3, 4, 'pending',   '2026-12-07 10:00:00');
+-- Reservations (orders) reparties sur les 7 derniers jours pour le tableau de bord.
+-- total = somme des lignes ci-dessous.
+INSERT INTO orders (customer_id, user_id, order_date, status, total) VALUES
+(1, 3, datetime('now', '-6 days'), 'validated', 40000),
+(2, 3, datetime('now', '-5 days'), 'validated', 35000),
+(3, 4, datetime('now', '-4 days'), 'validated', 120000),
+(4, 3, datetime('now', '-3 days'), 'delivered', 40000),
+(5, 4, datetime('now', '-2 days'), 'validated', 50000),
+(6, 3, datetime('now', '-1 day'),  'validated', 70000),
+(7, 4, datetime('now'),           'draft',     40000),
+(8, 3, datetime('now'),           'validated', 20000),
+(9, 3, datetime('now', '-2 days'), 'cancelled', 80000),
+(10, 4, datetime('now', '-1 day'), 'delivered', 50000);
 
+-- Lignes de reservation (seats_reserved = quantite, unit_price_ariary = prix copie).
 INSERT INTO order_line (order_id, product_id, seats_reserved, unit_price_ariary) VALUES
 (1, 1, 2, 20000),
-(2, 3, 1, 35000),
-(3, 4, 3, 40000);
+(2, 4, 1, 35000),
+(3, 7, 3, 40000),
+(4, 2, 2, 20000),
+(5, 9, 1, 50000),
+(6, 5, 2, 35000),
+(7, 7, 1, 40000),
+(8, 1, 1, 20000),
+(9, 8, 2, 40000),
+(10, 10, 1, 50000);

@@ -37,15 +37,18 @@ function nav_active(string $path, string $currentPath): string
 <nav class="menu">
     <a href="/"<?= nav_active('/', $currentPath) ?>>Accueil</a>
     <a href="/voyages"<?= nav_active('/voyages', $currentPath) ?>>Voyages</a>
+    <a href="/reservations"<?= nav_active('/reservations', $currentPath) ?>>Reservations</a>
     <a href="/passagers"<?= nav_active('/passagers', $currentPath) ?>>Passagers</a>
     <span class="spacer"></span>
     <?php if ($currentUser): ?>
         <?php if (in_array($currentUser['role'], ['manager', 'admin'], true)): ?>
+            <a href="/tableau-bord"<?= nav_active('/tableau-bord', $currentPath) ?>>Tableau de bord</a>
             <a href="/gestion"<?= nav_active('/gestion', $currentPath) ?>>Gestion</a>
         <?php endif; ?>
         <?php if ($currentUser['role'] === 'admin'): ?>
             <a href="/admin"<?= nav_active('/admin', $currentPath) ?>>Admin</a>
         <?php endif; ?>
+        <a href="/profil"<?= nav_active('/profil', $currentPath) ?>>Profil</a>
         <form method="POST" action="/deconnexion">
             <button type="submit" class="linklike">Se deconnecter</button>
         </form>
