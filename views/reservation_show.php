@@ -48,4 +48,32 @@ require __DIR__ . '/partials/header.php';
         </tbody>
     </table>
 </div>
+
+<h2>Historique des statuts</h2>
+<?php if (empty($history)): ?>
+    <p class="empty-state">Aucun changement de statut enregistre (la table d'historique sera remplie quand les changements de statut seront actives).</p>
+<?php else: ?>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Ancien statut</th>
+                    <th>Nouveau statut</th>
+                    <th>Utilisateur</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($history as $h): ?>
+                    <tr>
+                        <td><?= htmlspecialchars($h['changed_at']) ?></td>
+                        <td><?= htmlspecialchars(reservation_status_label($h['old_status'])) ?></td>
+                        <td><?= htmlspecialchars(reservation_status_label($h['new_status'])) ?></td>
+                        <td><?= htmlspecialchars($h['user_name'] ?? '-') ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+<?php endif; ?>
 <?php require __DIR__ . '/partials/footer.php'; ?>

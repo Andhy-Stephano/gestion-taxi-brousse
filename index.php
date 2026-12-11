@@ -1062,10 +1062,25 @@ Flight::route('GET /reservations/@id:[0-9]+', function ($id) {
     $stmt2->execute([':id' => $id]);
     $lines = $stmt2->fetchAll();
 
+    // Andhy - Niveau 3 Etape 4 : afficher l'historique des statuts si la table existe.
+    // La table order_status_history est creee par Midera (etape 4) ; on ne casse pas si absente.
+    $history = [];
+    $hasTable = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='order_status_history'")->fetch();
+    if ($hasTable) {
+        $stmtH = $pdo->prepare("SELECT h.old_status, h.new_status, h.changed_at, u.name AS user_name
+                                FROM order_status_history h
+                                LEFT JOIN user u ON u.id = h.user_id
+                                WHERE h.order_id = :id
+                                ORDER BY h.changed_at ASC, h.id ASC");
+        $stmtH->execute([':id' => $id]);
+        $history = $stmtH->fetchAll();
+    }
+
     Flight::render('reservation_show.php', [
         'title' => 'Reservation',
         'order' => $order,
-        'lines' => $lines
+        'lines' => $lines,
+        'history' => $history
     ]);
 });
 
