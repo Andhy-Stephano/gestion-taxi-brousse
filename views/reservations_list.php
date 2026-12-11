@@ -12,6 +12,13 @@ require __DIR__ . '/partials/header.php';
 
 <?php require __DIR__ . '/_flash.php'; ?>
 
+<?php if (!empty($late)): ?>
+    <div class="card">
+        <p><strong>Alerte retard :</strong> reservations validees dont l'heure de depart du voyage est passee.</p>
+        <p><a href="/reservations">Voir toutes les reservations</a></p>
+    </div>
+<?php endif; ?>
+
 <form method="GET" action="/reservations" class="filters card">
     <div class="filter-grid">
         <div>
@@ -62,6 +69,9 @@ require __DIR__ . '/partials/header.php';
             </select>
         </div>
     </div>
+    <?php if (!empty($late)): ?>
+        <input type="hidden" name="late" value="1">
+    <?php endif; ?>
     <div class="actions-row">
         <button type="submit" class="btn">Filtrer</button>
         <a class="btn btn-secondary" href="/reservations">Reinitialiser</a>

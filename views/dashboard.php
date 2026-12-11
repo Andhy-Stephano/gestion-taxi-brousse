@@ -34,6 +34,68 @@ require __DIR__ . '/partials/header.php';
     </div>
 </div>
 
+<?php if (isset($notificationsEnabled) && !$notificationsEnabled): ?>
+    <div class="card">
+        <p class="muted">Les alertes sont desactivees dans vos parametres.</p>
+    </div>
+<?php else: ?>
+    <div class="card">
+        <h2>Alertes</h2>
+        <div class="kpi-grid">
+            <div class="card kpi">
+                <span class="kpi-label"><span aria-hidden="true">[!]</span> Stock bas (voyages a venir)</span>
+                <span class="kpi-value"><?= htmlspecialchars((string)($lowStockCount ?? 0)) ?></span>
+                <p class="muted">Places restantes inferieures ou egales au seuil du voyage.</p>
+                <p><a href="/voyages?stock=low">Voir les voyages concernes</a></p>
+            </div>
+            <div class="card kpi">
+                <span class="kpi-label"><span aria-hidden="true">[!]</span> Reservations en retard</span>
+                <span class="kpi-value"><?= htmlspecialchars((string)($lateCount ?? 0)) ?></span>
+                <p class="muted">Reservations validees dont l'heure de depart est passee.</p>
+                <p><a href="/reservations?late=1&status=validated">Voir les reservations en retard</a></p>
+            </div>
+        </div>
+
+        <?php if (!empty($lowStockProducts)): ?>
+            <h3>Detail stock bas</h3>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Voyage</th><th>Depart</th><th>Places restantes</th><th>Seuil</th></tr></thead>
+                    <tbody>
+                    <?php foreach ($lowStockProducts as $p): ?>
+                        <tr>
+                            <td><?= htmlspecialchars($p['line_name']) ?></td>
+                            <td><?= htmlspecialchars($p['departure_time']) ?></td>
+                            <td><?= htmlspecialchars((string)$p['seats_left']) ?></td>
+                            <td><?= htmlspecialchars((string)$p['low_stock_threshold']) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+
+        <?php if (!empty($lateOrders)): ?>
+            <h3>Detail reservations en retard</h3>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>#</th><th>Passager</th><th>Date reservation</th><th>Depart du voyage</th></tr></thead>
+                    <tbody>
+                    <?php foreach ($lateOrders as $o): ?>
+                        <tr>
+                            <td><a href="/reservations/<?= (int)$o['id'] ?>">#<?= (int)$o['id'] ?></a></td>
+                            <td><?= htmlspecialchars($o['first_name'] . ' ' . $o['last_name']) ?></td>
+                            <td><?= htmlspecialchars($o['order_date']) ?></td>
+                            <td><?= htmlspecialchars($o['departure_time']) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </div>
+<?php endif; ?>
+
 <div class="card">
     <h2>Evolution du chiffre d'affaires</h2>
     <div class="chart-wrap">

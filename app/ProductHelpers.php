@@ -12,6 +12,7 @@ function validate_product_input(array $data): array
     $departureTime = trim((string)($data['departure_time'] ?? ''));
     $price = trim((string)($data['price_ariary'] ?? ''));
     $seats = trim((string)($data['seats_total'] ?? ''));
+    $lowStock = trim((string)($data['low_stock_threshold'] ?? '5'));
 
     if ($categoryId === '' || !ctype_digit($categoryId) || (int)$categoryId <= 0) {
         $errors['category_id'] = "La ligne est obligatoire.";
@@ -33,6 +34,10 @@ function validate_product_input(array $data): array
 
     if ($seats === '' || !ctype_digit($seats) || (int)$seats < 0) {
         $errors['seats_total'] = "Le nombre de places doit etre un entier positif ou nul.";
+    }
+
+    if ($lowStock === '' || !ctype_digit($lowStock) || (int)$lowStock < 0) {
+        $errors['low_stock_threshold'] = "Le seuil de stock bas doit etre un entier positif ou nul.";
     }
 
     return $errors;
