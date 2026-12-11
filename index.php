@@ -8,6 +8,10 @@ require __DIR__ . '/app/ProductHelpers.php';
 require __DIR__ . '/app/AuthHelpers.php';
 require __DIR__ . '/app/Flash.php';
 require __DIR__ . '/app/OrderHelpers.php';
+require __DIR__ . '/app/Env.php';
+Env::load(__DIR__ . '/.env');
+require __DIR__ . '/app/Mailer.php';
+require __DIR__ . '/app/TokenHelpers.php';
 
 session_start();
 
@@ -402,6 +406,54 @@ Flight::route('POST /connexion', function () {
 
     set_flash('success', 'Connexion reussie.');
     Flight::redirect('/passagers');
+});
+
+// =============================
+// Andhy - Niveau 3 Etape 1 : mot de passe oublie
+// =============================
+
+// Page de demande (GET).
+Flight::route('GET /mot-de-passe/oublie', function () {
+    Flight::render('forgot_password.php', [
+        'title' => 'Mot de passe oublie',
+        'formToken' => create_form_token('forgot_token')
+    ]);
+});
+
+// Traitement de la demande (POST).
+// Point important : on affiche TOUJOURS le meme message, que l'adresse existe ou non.
+Flight::route('POST /mot-de-passe/oublie', function () {
+    $pdo = Database::getConnection();
+    $email = trim((string) ($_POST['email'] ?? ''));
+
+    // On verifie le jeton de formulaire sans jamais reveler d'information.
+    $tokenOk = check_form_token($_POST['form_token'] ?? '', 'forgot_token');
+
+    if ($tokenOk && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $stmt = $pdo->prepare("SELECT id FROM user WHERE email = :email AND deleted_at IS NULL");
+        $stmt->execute([':email' => $email]);
+        $user = $stmt->fetch();
+
+        if ($user) {
+            // Jeton de type "reset", valable 60 minutes (OWASP : 15 min a 1 heure).
+            $raw = create_user_token($pdo, (int) $user['id'], 'reset', 60);
+
+            // Lien a ouvrir : la page de saisie du nouveau mot de passe (partie Midera).
+            $baseUrl = rtrim((string) env('APP_URL', 'http://localhost:8000'), '/');
+            $link = $baseUrl . '/mot-de-passe/reinitialiser?token=' . urlencode($raw);
+
+            $body = "Bonjour,\n\n";
+            $body .= "Pour reinitialiser votre mot de passe, ouvrez ce lien (valable 60 minutes) :\n";
+            $body .= $link . "\n\n";
+            $body .= "Si vous n'etes pas a l'origine de cette demande, ignorez cet email.";
+
+            Mailer::send($email, 'Reinitialisation de votre mot de passe', $body);
+        }
+    }
+
+    // Message identique dans tous les cas (pas d'indice sur l'existence du compte).
+    set_flash('success', 'Si cette adresse existe, un email a ete envoye.');
+    Flight::redirect('/mot-de-passe/oublie');
 });
 
 // =============================

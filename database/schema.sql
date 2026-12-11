@@ -9,6 +9,7 @@ DROP TABLE IF EXISTS orders;
 DROP TABLE IF EXISTS product;
 DROP TABLE IF EXISTS category;
 DROP TABLE IF EXISTS customer;
+DROP TABLE IF EXISTS user_token;
 DROP TABLE IF EXISTS user;
 
 -- Table des employes de la cooperative.
@@ -21,6 +22,22 @@ CREATE TABLE user (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted_at TEXT NULL
 );
+
+-- Jetons a usage general (reset, verify, email_change).
+-- On stocke seulement le hachage SHA-256 du jeton, jamais le jeton en clair.
+CREATE TABLE user_token (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NULL,
+    type TEXT NOT NULL CHECK (type IN ('reset', 'verify', 'email_change')),
+    token_hash TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used_at TEXT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES user(id)
+);
+
+CREATE INDEX idx_user_token_hash ON user_token(token_hash);
+CREATE INDEX idx_user_token_user_type ON user_token(user_id, type);
 
 -- Table des passagers.
 CREATE TABLE customer (
