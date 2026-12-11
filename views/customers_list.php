@@ -13,7 +13,10 @@ require __DIR__ . '/partials/header.php';
 <?php require __DIR__ . '/_flash.php'; ?>
 
 <?php if (empty($customers)): ?>
-    <div class="empty">Aucun passager pour le moment.</div>
+    <div class="empty">
+        Aucun passager pour le moment.
+        <span class="muted">Utilisez le bouton "Nouveau passager" pour creer la premiere fiche.</span>
+    </div>
 <?php else: ?>
     <div class="table-wrap">
         <table>
