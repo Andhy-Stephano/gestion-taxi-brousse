@@ -4,8 +4,10 @@
 
 require_once __DIR__ . '/v1/ReservationControllerV1.php';
 require_once __DIR__ . '/v2/ReservationControllerV2.php';
+require_once __DIR__ . '/DeprecationMiddleware.php';
 
 // Groupe v1 : toutes les routes commencent par /api/v1
+// 3e argument : middleware appliqué aux routes du groupe (dépréciation v1)
 Flight::group('/api/v1', function () {
 
     // GET /api/v1/reservations -> liste des réservations
@@ -19,7 +21,10 @@ Flight::group('/api/v1', function () {
         ReservationControllerV1::lire($id);
     });
 
-});
+}, [function () {
+    // Middleware exécuté avant les routes v1 : ajoute les en-têtes de dépréciation
+    DeprecationMiddleware::before();
+}]);
 
 // Groupe v2 : format amélioré (data/meta, erreurs structurées)
 Flight::group('/api/v2', function () {
