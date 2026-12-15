@@ -151,19 +151,27 @@ Link: </api/v2>; rel="successor-version"
 
 **Partie 2 — Que renvoie l'API quand la table est vide ? Est-ce du JSON valide ?**
 
-…
+Elle renvoie `[]` avec le code 200. Oui, c'est du JSON valide.
+
+**Partie 6 — Pourquoi `{"erreur":"message"}` est-il insuffisant pour un client automatique ?**
+
+Le message est pour un humain et peut changer. Un client automatique a besoin d'un code d'erreur stable.
+
+**Partie 6 — Pourquoi modifier la v1 casserait-elle un ancien client ? Donnez un exemple concret.**
+
+Un client v1 attend le format actuel. Exemple: v1 renvoie une liste JSON directe; si on le remplace par `{"data":...,"meta":...}` comme v2, le client v1 casse.
 
 **Partie 7 — Pourquoi n'est-il pas nécessaire de dupliquer le SQL entre la v1 et la v2 ?**
 
-…
+Parce que v1 et v2 appellent le même modèle (`ReservationModel`). Le SQL reste au même endroit.
 
 **Partie 7 — Où modifier le code si une nouvelle règle de validation apparaît ? Combien de fichiers sont concernés ?**
 
-…
+Dans `models/ReservationModel.php` (méthode `valider()`), donc 1 fichier pour la règle métier.
 
 **Partie 7 — Quel changement du cahier aurait pu être ajouté à la v1 sans la casser ? Pourquoi ne l'a-t-on pas fait ?**
 
-…
+Ajouter un champ optionnel sans modifier les champs existants. On ne l'a pas fait pour garder v1 stable et séparer clairement v1/v2.
 
 ---
 
