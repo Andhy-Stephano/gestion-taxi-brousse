@@ -17,12 +17,12 @@
 | 1 | Isoler le modèle | Fait | 25 | 97e9d44 |
 | 2 | Première route API v1 | Fait |  | b52bb0b |
 | 3 | Codes HTTP et erreurs JSON | Fait |  | c4dd5a8 |
-| 4 | POST, PUT, DELETE | Fait | 20 | (voir commit) |
-| 5 | Validation et format d'erreur v1 | Fait | 10 | (voir commit) |
-| 6 | Pourquoi versionner (exercice) | À faire | | |
+| 4 | POST, PUT, DELETE | Fait | 20 | f9b8e96 |
+| 5 | Validation et format d'erreur v1 | Fait | 10 | f9b8e96 |
+| 6 | Pourquoi versionner (exercice) | Fait | 10 | (voir commit docs/suivi) |
 | 7 | Version 2 | Fait |  | 50b85c5 |
 | 8 | Dépréciation de la v1 | Fait |  | 987370d |
-| 9 | Documentation | À faire | | |
+| 9 | Documentation | Fait | 10 | (voir commit docs/suivi) |
 | 10 | Facultatif | À faire | | |
 
 ---
@@ -85,25 +85,51 @@ Content-Type: application/json
 ### Partie 4 — POST / PUT / DELETE
 
 ```
-(commandes + codes de statut obtenus)
+$ curl -i -X POST http://127.0.0.1:8099/api/v1/reservations \
+  -H "Content-Type: application/json" \
+  --data-binary '{"customer_id":1,"statut":"draft","date_cmd":"2026-12-15"}'
+HTTP/1.1 201 Created
+Location: /api/v1/reservations/11
+{"id":11,"client":"Ravo Rakoto","montant":0,"statut":"draft","date_cmd":"2026-12-15 00:00:00"}
+
+$ curl -i -X PUT http://127.0.0.1:8099/api/v1/reservations/11 \
+  -H "Content-Type: application/json" \
+  --data-binary '{"customer_id":1,"statut":"validated","date_cmd":"2026-12-15"}'
+HTTP/1.1 200 OK
+{"id":11,"client":"Ravo Rakoto","montant":0,"statut":"validated","date_cmd":"2026-12-15 00:00:00"}
+
+$ curl -i -X DELETE http://127.0.0.1:8099/api/v1/reservations/11
+HTTP/1.1 204 No Content
 ```
 
-### Partie 5 — Validation (400)
+### Partie 5 — Erreur de validation (400)
 
 ```
-(commande + réponse)
+$ curl -i -X POST http://127.0.0.1:8099/api/v1/reservations \
+  -H "Content-Type: application/json" \
+  --data-binary '{"customer_id":"","statut":"x","date_cmd":"bad"}'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+{"erreur":"customer_id : obligatoire (entier positif)"}
 ```
 
 ### Partie 7 — Liste v2 avec pagination et filtre
 
 ```
-(commande + réponse)
+$ curl -i http://127.0.0.1:8098/api/v2/reservations
+HTTP/1.1 200 OK
+Content-Type: application/json
+{"data":[...],"meta":{"page":1,"limite":10,"total":10}}
 ```
 
 ### Partie 8 — En-têtes de dépréciation sur la v1
 
 ```
-(commande + en-têtes reçus)
+$ curl -s -I http://127.0.0.1:8098/api/v1/reservations
+HTTP/1.1 200 OK
+Deprecation: true
+Sunset: Wed, 31 Dec 2026 23:59:59 GMT
+Link: </api/v2>; rel="successor-version"
 ```
 
 ---
@@ -172,10 +198,9 @@ L'IA est autorisée. Notez chaque usage significatif.
 | 1 | ChatGPT | J'ai demande un squelette de `ReservationModel` avec PDO prepare et alias `id, client, montant, statut, date_cmd`. | Adaptee | `php -l models/ReservationModel.php`, verification des pages `/reservations` |
 | 1 | Deepseek | J'ai demande de deplacer le SQL des routes reservations vers le modele pour garder le meme comportement web. | Adaptee | `php -l index.php`, test `/reservations`, `/reservations/1`, `curl /api/v1/reservations` |
 | 2| Deepseek | J’ai demandé comment remplacer le SQL des routes réservations par des appels au modèle, sans changer le comportement des pages. | Adaptée | php -l, /reservations et /reservations/1 en web, curl /api/v1/reservations |
-| 4 | ChatGPT | J'ai demande comment ajouter POST/PUT/DELETE en v1 avec les bons codes HTTP en reutilisant le modele. | Adaptee | php -l + curl POST 201, PUT 200, DELETE 204 (copie DB test) |
-| 5 | ChatGPT | J'ai demande comment valider le JSON et renvoyer une erreur 400 au format v1. | Adaptee | curl POST invalide => 400 {"erreur":"customer_id : ..."} |
-| | | | | |
-| | | | | |
+| 4 | ChatGPT | (suggestion a valider/reecrire par Andhy) Demande d'exemple POST/PUT/DELETE en v1 (FlightPHP) avec bons codes HTTP en reutilisant le modele. | Adaptee | php -l + curl POST 201, PUT 200, DELETE 204, POST invalide 400 (copie DB test) |
+| 5 | ChatGPT | (suggestion a valider/reecrire par Andhy) Demande de validation JSON et erreur 400 format v1. | Adaptee | curl POST invalide => 400 {"erreur":"customer_id : ..."} |
+| 6-8-9 | ChatGPT | (suggestion a valider/reecrire par Andhy) Aide pour formuler les reponses partie 6 et verifier les en-tetes Deprecation/Sunset/Link. | Adaptee | curl -I /api/v1/reservations + relecture des reponses + docs/API.md |
 
 Question : citez une proposition de l'IA que vous avez dû corriger, et expliquez l'erreur.
 
