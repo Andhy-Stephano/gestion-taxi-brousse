@@ -15,6 +15,7 @@ require __DIR__ . '/app/TokenHelpers.php';
 require __DIR__ . '/app/AuditLog.php';
 require __DIR__ . '/app/EmailVerificationGuard.php';
 require __DIR__ . '/app/OrderStatusService.php';
+require __DIR__ . '/models/ReservationModel.php';
 require __DIR__ . '/api/Reponse.php';
 require __DIR__ . '/api/routes.php';
 
