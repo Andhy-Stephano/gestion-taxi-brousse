@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 // app/Flash.php
 // Fonctions simples pour les messages flash (stockes en session).
 

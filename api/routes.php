@@ -7,22 +7,37 @@ require_once __DIR__ . '/v2/ReservationControllerV2.php';
 require_once __DIR__ . '/DeprecationMiddleware.php';
 
 // Groupe v1 : toutes les routes commencent par /api/v1
-// 3e argument : middleware appliqué aux routes du groupe (dépréciation v1)
+// 3e argument : middleware appliquǸ aux routes du groupe (dǸprǸciation v1)
 Flight::group('/api/v1', function () {
 
-    // GET /api/v1/reservations -> liste des réservations
+    // GET /api/v1/reservations -> liste des rǸservations
     Flight::route('GET /reservations', function () {
         ReservationControllerV1::lister();
     });
 
-    // GET /api/v1/reservations/@id -> détail d'une réservation
+    // GET /api/v1/reservations/@id -> dǸtail d'une rǸservation
     // @id:[0-9]+ accepte seulement un nombre entier
-    Flight::route('GET /reservations/@id:[0-9]+', function (int $id) {
-        ReservationControllerV1::lire($id);
+    Flight::route('GET /reservations/@id:[0-9]+', function ($id) {
+        ReservationControllerV1::lire((int) $id);
+    });
+
+    // POST /api/v1/reservations -> creation
+    Flight::route('POST /reservations', function () {
+        ReservationControllerV1::creer();
+    });
+
+    // PUT /api/v1/reservations/@id -> modification
+    Flight::route('PUT /reservations/@id:[0-9]+', function ($id) {
+        ReservationControllerV1::modifier((int) $id);
+    });
+
+    // DELETE /api/v1/reservations/@id -> suppression logique
+    Flight::route('DELETE /reservations/@id:[0-9]+', function ($id) {
+        ReservationControllerV1::supprimer((int) $id);
     });
 
 }, [function () {
-    // Middleware exécuté avant les routes v1 : ajoute les en-têtes de dépréciation
+    // Middleware exǸcutǸ avant les routes v1 : ajoute les en-tǦtes de dǸprǸciation
     DeprecationMiddleware::before();
 }]);
 
@@ -35,8 +50,8 @@ Flight::group('/api/v2', function () {
     });
 
     // GET /api/v2/reservations/@id
-    Flight::route('GET /reservations/@id:[0-9]+', function (int $id) {
-        ReservationControllerV2::lire($id);
+    Flight::route('GET /reservations/@id:[0-9]+', function ($id) {
+        ReservationControllerV2::lire((int) $id);
     });
 
 });

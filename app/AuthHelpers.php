@@ -19,8 +19,14 @@ function is_logged_in(): bool
 function require_login(): void
 {
     if (!is_logged_in()) {
+        $reqUri = (string)($_SERVER['REQUEST_URI'] ?? '');
+        $url = (string)(Flight::request()->url ?? '');
+        if (str_starts_with($reqUri, '/api') || str_starts_with($url, '/api')) {
+            Reponse::erreur('Authentification requise', 401);
+            exit;
+        }
         Flight::redirect('/connexion');
-        exit; // stoppe le script après la redirection.
+        exit; // stoppe le script apres la redirection.
     }
 }
 

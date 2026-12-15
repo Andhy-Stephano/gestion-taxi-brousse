@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 // app/Database.php
 // Cette classe sert a creer une connexion PDO vers la base SQLite.
 
