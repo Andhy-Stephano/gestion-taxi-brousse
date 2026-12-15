@@ -198,13 +198,13 @@ L'IA est autorisée. Notez chaque usage significatif.
 | 1 | ChatGPT | J'ai demande un squelette de `ReservationModel` avec PDO prepare et alias `id, client, montant, statut, date_cmd`. | Adaptee | `php -l models/ReservationModel.php`, verification des pages `/reservations` |
 | 1 | Deepseek | J'ai demande de deplacer le SQL des routes reservations vers le modele pour garder le meme comportement web. | Adaptee | `php -l index.php`, test `/reservations`, `/reservations/1`, `curl /api/v1/reservations` |
 | 2| Deepseek | J’ai demandé comment remplacer le SQL des routes réservations par des appels au modèle, sans changer le comportement des pages. | Adaptée | php -l, /reservations et /reservations/1 en web, curl /api/v1/reservations |
-| 4 | ChatGPT | (suggestion a valider/reecrire par Andhy) Demande d'exemple POST/PUT/DELETE en v1 (FlightPHP) avec bons codes HTTP en reutilisant le modele. | Adaptee | php -l + curl POST 201, PUT 200, DELETE 204, POST invalide 400 (copie DB test) |
-| 5 | ChatGPT | (suggestion a valider/reecrire par Andhy) Demande de validation JSON et erreur 400 format v1. | Adaptee | curl POST invalide => 400 {"erreur":"customer_id : ..."} |
+| 4 | ChatGPT | Demande d'exemple POST/PUT/DELETE en v1 (FlightPHP) avec bons codes HTTP en reutilisant le modele. | Adaptee | php -l + curl POST 201, PUT 200, DELETE 204, POST invalide 400 (copie DB test) |
+| 5 | ChatGPT | Demande de validation JSON et erreur 400 format v1. | Adaptee | curl POST invalide => 400 {"erreur":"customer_id : ..."} |
 | 6-8-9 | ChatGPT |  Aide pour formuler les reponses partie 6 et verifier les en-tetes Deprecation/Sunset/Link. | Adaptee | curl -I /api/v1/reservations + relecture des reponses + docs/API.md |
 
 Question : citez une proposition de l'IA que vous avez dû corriger, et expliquez l'erreur.
 
-(Suggestion a valider/reecrire par Andhy) Une suggestion donnait un handler route avec `int $id` type, mais Flight passait l'id en string -> 500. Correction: recevoir `$id` puis caster `(int) $id` dans `api/routes.php`.
+ Une suggestion donnait un handler route avec `int $id` type, mais Flight passait l'id en string -> 500. Correction: recevoir `$id` puis caster `(int) $id` dans `api/routes.php`.
 
 ---
 
