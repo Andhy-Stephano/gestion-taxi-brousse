@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 // models/ReservationModel.php
 // Modele partage entre les pages web et l'API (aucun SQL dans les routes/controleurs).
 // Ressource: reservations (table orders).

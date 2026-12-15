@@ -1,6 +1,16 @@
 <?php
 // index.php : point d'entree de l'application.
 
+if (PHP_SAPI === 'cli-server') {
+    $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+    if ($uri !== '/' && is_file(__DIR__ . $uri)) {
+        return false;
+    }
+    // Stabilise le calcul base_url de Flight avec: php -S localhost:8000 index.php
+    $_SERVER['SCRIPT_NAME'] = '/index.php';
+    $_SERVER['PHP_SELF'] = '/index.php';
+}
+
 require __DIR__ . '/vendor/autoload.php';
 require __DIR__ . '/app/Database.php';
 require __DIR__ . '/app/CustomerHelpers.php';
@@ -19,7 +29,10 @@ require __DIR__ . '/models/ReservationModel.php';
 require __DIR__ . '/api/Reponse.php';
 require __DIR__ . '/api/routes.php';
 
-session_start();
+$requestPath = (string) (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
+if (!str_starts_with($requestPath, '/api')) {
+    session_start();
+}
 
 // Page d'accueil
 Flight::route('GET /', function () {
@@ -1894,10 +1907,9 @@ Flight::route('POST /corbeille/supprimer-definitif', function () {
 // 404 : JSON pour les routes /api, HTML pour le site web.
 // On teste le préfixe /api car la même application sert les pages web et l'API.
 Flight::map('notFound', function () {
-    $url = Flight::request()->url; // URL demandée (ex: /api/v1/inconnu)
-
-    // Si l'URL commence par /api, on renvoie une erreur JSON (format API).
-    if (str_starts_with($url, '/api')) {
+    $url = (string) Flight::request()->url;
+    $raw = (string) (parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '');
+    if (str_starts_with($url, '/api') || str_starts_with($raw, '/api')) {
         Reponse::erreur('Ressource introuvable', 404);
         return;
     }

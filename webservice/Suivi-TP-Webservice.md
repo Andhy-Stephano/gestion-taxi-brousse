@@ -14,14 +14,14 @@
 | Partie | Intitulé | Statut | Temps passé (min) | Commit (hash court) |
 |--------|----------|--------|-------------------|---------------------|
 | 0 | Préparation | Fait | 10 | v0 |
-| 1 | Isoler le modèle | En cours | 25 | 97e9d44 |
-| 2 | Première route API v1 | Fait (Midera) |  | b52bb0b |
-| 3 | Codes HTTP et erreurs JSON | Fait (Midera) |  | c4dd5a8 |
+| 1 | Isoler le modèle | Fait | 25 | 97e9d44 |
+| 2 | Première route API v1 | Fait |  | b52bb0b |
+| 3 | Codes HTTP et erreurs JSON | Fait |  | c4dd5a8 |
 | 4 | POST, PUT, DELETE | À faire | | |
 | 5 | Validation et format d'erreur v1 | À faire | | |
 | 6 | Pourquoi versionner (exercice) | À faire | | |
-| 7 | Version 2 | À faire | | |
-| 8 | Dépréciation de la v1 | À faire | | |
+| 7 | Version 2 | Fait |  | 50b85c5 |
+| 8 | Dépréciation de la v1 | Fait |  | 987370d |
 | 9 | Documentation | À faire | | |
 | 10 | Facultatif | À faire | | |
 
@@ -31,7 +31,19 @@
 
 Collez, pour chaque partie terminée, la commande `curl` utilisée et les premières lignes de la réponse (code de statut compris).
 
-### Partie 2 — `GET /api/v1/commandes`
+### Partie 1 — Modèle isolé
+
+```
+$ php -l models/ReservationModel.php
+No syntax errors detected in models/ReservationModel.php
+
+$ php -l index.php
+No syntax errors detected in index.php
+
+Web: /reservations => 200, /reservations/1 => 200 (meme comportement)
+```
+
+### Partie 2 — GET /api/v1/reservations
 
 ```
 $ curl -i http://localhost:8000/api/v1/reservations
@@ -40,7 +52,7 @@ Content-Type: application/json
 [{"id":...,"client":"...","montant":...,"statut":"...","date_cmd":"..."}]
 ```
 
-Note: ressource adaptee = reservations (orders), endpoint reel /api/v1/reservations (fait par Midera).
+Note: ressource adaptee = reservations (orders), endpoint reel /api/v1/reservations.
 
 ### Partie 3 — 404 JSON
 
@@ -56,7 +68,19 @@ Content-Type: application/json
 {"erreur":"Réservation introuvable"}
 ```
 
-(fait par Midera)
+### Partie 7 — v2 (liste + 404)
+
+```
+$ curl -i http://localhost:8000/api/v2/reservations
+HTTP/1.1 200 OK
+Content-Type: application/json
+{"data":[...],"meta":{"page":1,"limite":10,"total":10}}
+
+$ curl -i http://localhost:8000/api/v2/reservations/99999
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+{"erreur":{"code":"NOT_FOUND","message":"Réservation introuvable"}}
+```
 
 ### Partie 4 — POST / PUT / DELETE
 
@@ -121,14 +145,12 @@ Content-Type: application/json
 
 | Appel testé | Réponse identique avant/après la v2 ? (oui/non) | Si non, correction apportée |
 |-------------|-----------------------------------------------|-----------------------------|
-| Liste | | |
-| Un élément | | |
-| Élément inexistant (404) | | |
-| Création | | |
-| Validation (400) | | |
-| Suppression | | |
-
----
+| Liste (`GET /api/v1/reservations`) | Oui | 200 JSON, même format v1 (tableau) |
+| Un élément (`GET /api/v1/reservations/1`) | Oui | 200 JSON objet v1 |
+| Élément inexistant (404) | Oui | `GET /api/v1/reservations/99999` => 404 JSON |
+| Création | Non testé | Partie 4 non faite |
+| Validation (400) | Non testé | Partie 5 non faite |
+| Suppression | Non testé | Partie 4 non faite |
 
 ## 6. Difficultés rencontrées
 
@@ -148,7 +170,8 @@ L'IA est autorisée. Notez chaque usage significatif.
 |--------|---------------|---------------------------|------------------------------------------------------|-------------------------------------------|
 | 0 | Deepseek | J'ai demande comment faire le tag `v0`. | Adaptee | `git status`, `git tag -l`, lancement serveur + `curl -i http://localhost:8000/` |
 | 1 | ChatGPT | J'ai demande un squelette de `ReservationModel` avec PDO prepare et alias `id, client, montant, statut, date_cmd`. | Adaptee | `php -l models/ReservationModel.php`, verification des pages `/reservations` |
-| | | | | |
+| 1 | Deepseek | J'ai demande de deplacer le SQL des routes reservations vers le modele pour garder le meme comportement web. | Adaptee | `php -l index.php`, test `/reservations`, `/reservations/1`, `curl /api/v1/reservations` |
+| 2| Deepseek | J’ai demandé comment remplacer le SQL des routes réservations par des appels au modèle, sans changer le comportement des pages. | Adaptée | php -l, /reservations et /reservations/1 en web, curl /api/v1/reservations |
 | | | | | |
 | | | | | |
 

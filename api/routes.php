@@ -17,8 +17,8 @@ Flight::group('/api/v1', function () {
 
     // GET /api/v1/reservations/@id -> détail d'une réservation
     // @id:[0-9]+ accepte seulement un nombre entier
-    Flight::route('GET /reservations/@id:[0-9]+', function (int $id) {
-        ReservationControllerV1::lire($id);
+    Flight::route('GET /reservations/@id:[0-9]+', function ($id) {
+        ReservationControllerV1::lire((int) $id);
     });
 
 }, [function () {
@@ -35,8 +35,8 @@ Flight::group('/api/v2', function () {
     });
 
     // GET /api/v2/reservations/@id
-    Flight::route('GET /reservations/@id:[0-9]+', function (int $id) {
-        ReservationControllerV2::lire($id);
+    Flight::route('GET /reservations/@id:[0-9]+', function ($id) {
+        ReservationControllerV2::lire((int) $id);
     });
 
 });
