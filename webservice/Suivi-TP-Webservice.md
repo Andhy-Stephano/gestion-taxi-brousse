@@ -17,8 +17,8 @@
 | 1 | Isoler le modèle | Fait | 25 | 97e9d44 |
 | 2 | Première route API v1 | Fait |  | b52bb0b |
 | 3 | Codes HTTP et erreurs JSON | Fait |  | c4dd5a8 |
-| 4 | POST, PUT, DELETE | À faire | | |
-| 5 | Validation et format d'erreur v1 | À faire | | |
+| 4 | POST, PUT, DELETE | Fait | 20 | (voir commit) |
+| 5 | Validation et format d'erreur v1 | Fait | 10 | (voir commit) |
 | 6 | Pourquoi versionner (exercice) | À faire | | |
 | 7 | Version 2 | Fait |  | 50b85c5 |
 | 8 | Dépréciation de la v1 | Fait |  | 987370d |
@@ -172,6 +172,8 @@ L'IA est autorisée. Notez chaque usage significatif.
 | 1 | ChatGPT | J'ai demande un squelette de `ReservationModel` avec PDO prepare et alias `id, client, montant, statut, date_cmd`. | Adaptee | `php -l models/ReservationModel.php`, verification des pages `/reservations` |
 | 1 | Deepseek | J'ai demande de deplacer le SQL des routes reservations vers le modele pour garder le meme comportement web. | Adaptee | `php -l index.php`, test `/reservations`, `/reservations/1`, `curl /api/v1/reservations` |
 | 2| Deepseek | J’ai demandé comment remplacer le SQL des routes réservations par des appels au modèle, sans changer le comportement des pages. | Adaptée | php -l, /reservations et /reservations/1 en web, curl /api/v1/reservations |
+| 4 | ChatGPT | J'ai demande comment ajouter POST/PUT/DELETE en v1 avec les bons codes HTTP en reutilisant le modele. | Adaptee | php -l + curl POST 201, PUT 200, DELETE 204 (copie DB test) |
+| 5 | ChatGPT | J'ai demande comment valider le JSON et renvoyer une erreur 400 au format v1. | Adaptee | curl POST invalide => 400 {"erreur":"customer_id : ..."} |
 | | | | | |
 | | | | | |
 
