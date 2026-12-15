@@ -15,6 +15,7 @@ require __DIR__ . '/app/TokenHelpers.php';
 require __DIR__ . '/app/AuditLog.php';
 require __DIR__ . '/app/EmailVerificationGuard.php';
 require __DIR__ . '/app/OrderStatusService.php';
+require __DIR__ . '/api/Reponse.php';
 
 session_start();
 
@@ -1888,7 +1889,18 @@ Flight::route('POST /corbeille/supprimer-definitif', function () {
     Flight::redirect('/corbeille');
 });
 
+// 404 : JSON pour les routes /api, HTML pour le site web.
+// On teste le préfixe /api car la même application sert les pages web et l'API.
 Flight::map('notFound', function () {
+    $url = Flight::request()->url; // URL demandée (ex: /api/v1/inconnu)
+
+    // Si l'URL commence par /api, on renvoie une erreur JSON (format API).
+    if (str_starts_with($url, '/api')) {
+        Reponse::erreur('Ressource introuvable', 404);
+        return;
+    }
+
+    // Sinon, on garde la page 404 HTML pour le site.
     Flight::response()->status(404);
     Flight::render('404.php', ['title' => 'Page introuvable']);
 });
