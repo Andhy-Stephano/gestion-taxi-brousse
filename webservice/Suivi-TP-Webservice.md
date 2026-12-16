@@ -23,7 +23,7 @@
 | 7 | Version 2 | Fait |  | 50b85c5 |
 | 8 | Dépréciation de la v1 | Fait |  | 987370d |
 | 9 | Documentation | Fait | 10 | 5377283 |
-| 10 | Facultatif | Fait (partiel) | 10 | (ce commit) |
+| 10 | Facultatif | Fait (partiel) | 10 | bcd97cc |
 
 ---
 
@@ -132,6 +132,15 @@ Sunset: Wed, 31 Dec 2026 23:59:59 GMT
 Link: </api/v2>; rel="successor-version"
 ```
 
+### Partie 10 — Infos versions (facultatif)
+
+```
+$ curl -i http://127.0.0.1:8098/api
+HTTP/1.1 200 OK
+Content-Type: application/json
+{"versions":[{"version":"v1","statut":"depreciee","lien":"/api/v1"},{"version":"v2","statut":"stable","lien":"/api/v2"}]}
+```
+
 ---
 
 ## 3. Exercice de la partie 6 : classement des changements
@@ -190,9 +199,9 @@ Ajouter un champ optionnel sans modifier les champs existants. On ne l'a pas fai
 
 | Partie | Difficulté | Solution trouvée (ou question restée ouverte) |
 |--------|------------|-----------------------------------------------|
-| | | |
-| | | |
-| | | |
+| 1 | `/api/v1/reservations` renvoyait 200 avec corps vide sous PHP built-in | Correction du routage `cli-server` (`SCRIPT_NAME`/base URL) et garde session hors `/api` |
+| 1/3 | `/api/v1/reservations/99999` donnait 500 | Cast `(int) $id` dans les routes API |
+| 1 | Réponses JSON vides/incomplètes | Retrait du BOM UTF-8 sur fichiers PHP concernés |
 
 ---
 
@@ -220,8 +229,8 @@ Question : citez une proposition de l'IA que vous avez dû corriger, et explique
 
 | Membre | Parties principalement réalisées | Parties relues ou testées pour l'autre |
 |--------|----------------------------------|----------------------------------------|
-| | | |
-| | | |
+| Binôme A | 0, 1, 4, 5, 6, 9, 10 (partiel), corrections API/suivi | 2, 3, 7, 8 (vérification curl/web) |
+| Binôme B | 2, 3, 7, 8 (API v1/v2, dépréciation, tests) | 1, 4, 5, 9 (revue/vérification) |
 
 ---
 
@@ -229,12 +238,10 @@ Question : citez une proposition de l'IA que vous avez dû corriger, et explique
 
 **Trois notions retenues :**
 
-1. …
-2. …
-3. …
+1. Une API doit garder le même contrat pour ne pas casser les clients existants.
+2. Le SQL doit rester dans le modèle, pas dans les routes/contrôleurs.
+3. Les codes HTTP et les formats JSON (v1/v2) doivent être cohérents et testés.
 
 **Une chose à améliorer dans votre API si vous aviez deux heures de plus :**
 
-…
-
-
+Ajouter des tests automatiques plus complets (POST/PUT/DELETE) sur une base de test séparée.
