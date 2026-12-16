@@ -38,10 +38,11 @@ Flight::group('/api/v1', function () {
 
 }, [function () {
     // Middleware exǸcutǸ avant les routes v1 : ajoute les en-tǦtes de dǸprǸciation
+    Flight::response()->header('X-API-Version', '1');
     DeprecationMiddleware::before();
 }]);
 
-// Groupe v2 : format amélioré (data/meta, erreurs structurées)
+// Groupe v2 : format ameliore (data/meta, erreurs structurees)
 Flight::group('/api/v2', function () {
 
     // GET /api/v2/reservations?page=1&limite=10&statut=draft
@@ -54,4 +55,16 @@ Flight::group('/api/v2', function () {
         ReservationControllerV2::lire((int) $id);
     });
 
+}, [function () {
+    Flight::response()->header('X-API-Version', '2');
+}]);
+
+// GET /api -> liste des versions disponibles
+Flight::route('GET /api', function () {
+    Reponse::ok([
+        'versions' => [
+            ['version' => 'v1', 'statut' => 'depreciee', 'lien' => '/api/v1'],
+            ['version' => 'v2', 'statut' => 'stable', 'lien' => '/api/v2'],
+        ]
+    ], 200);
 });

@@ -9,6 +9,14 @@ Base URL locale: http://127.0.0.1:8098
 | v1 | Dépréciée | /api/v1 | Format simple, maintenue pour compatibilité |
 | v2 | Stable | /api/v2 | Format amélioré (data/meta, erreurs structurées) |
 
+## Infos versions
+
+`GET /api` retourne les versions disponibles.
+
+```json
+{"versions":[{"version":"v1","statut":"depreciee","lien":"/api/v1"},{"version":"v2","statut":"stable","lien":"/api/v2"}]}
+```
+
 ## Routes
 
 ### v1 (dépréciée)
@@ -105,7 +113,8 @@ Headers renvoyés par /api/v1/*:
 
 ## Migration v1 -> v2 (court)
 1. Changer la base URL de /api/v1 à /api/v2.
-2. Pour la liste, lire esponse.data (et non le tableau racine) et utiliser meta.
+2. Pour la liste, lire 
+esponse.data (et non le tableau racine) et utiliser meta.
 3. Adapter la gestion d'erreurs: lire erreur.code et erreur.message.
 4. Utiliser page/limite/statut pour la liste.
 5. Garder les champs métier (id, client, montant, statut, date_cmd).

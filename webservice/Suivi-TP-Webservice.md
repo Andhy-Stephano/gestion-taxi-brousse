@@ -23,7 +23,7 @@
 | 7 | Version 2 | Fait |  | 50b85c5 |
 | 8 | Dépréciation de la v1 | Fait |  | 987370d |
 | 9 | Documentation | Fait | 10 | 5377283 |
-| 10 | Facultatif | À faire | | |
+| 10 | Facultatif | Fait (partiel) | 10 | (ce commit) |
 
 ---
 
